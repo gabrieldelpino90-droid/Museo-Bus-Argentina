@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MuseoBus Argentina • Archivo Rutero 1970-1995</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --paper: #f3ebd9; --ink: #231f1e; --accent: #b83a2d;
+    --green: #2c5e43; --border: #8c7a5b; --card: #faf5e8;
+  }
+  body.dark-theme {
+    --paper: #1e2220; --ink: #e8dec8; --accent: #d9534f;
+    --green: #4a8f6b; --border: #4d544f; --card: #262b28;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Georgia', serif; }
+  body { background: #1c2421; color: var(--ink); overflow: hidden; }
+  #map { width: 100vw; height: 100vh; }
+  .btn {
+    background: var(--card); color: var(--ink); border: 2px solid var(--ink);
+    padding: 6px 10px; font-family: 'Courier New', monospace; font-weight: bold;
+    font-size: 0.78rem; cursor: pointer; box-shadow: 2px 2px 0 var(--ink);
+  }
+  .btn:hover { background: var(--accent); color: #fff; }
+  .btn.active { background: var(--accent); color: #fff; }
+</style>
+</head>
+<style>
+  #sidebar {
+    position: fixed; top: 12px; left: 12px; width: 345px; max-width: 92vw;
+    max-height: calc(100vh - 24px); background: var(--paper); z-index: 1000;
+    border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(0,0,0,0.45);
+    display: flex; flex-direction: column;
+  }
+  .header-ticket { background: var(--green); color: #f3ebd9; padding: 10px 14px; border-bottom: 2px dashed var(--ink); }
+  .header-ticket h1 { font-size: 1.1rem; }
+  .header-ticket span { font-family: 'Courier New', monospace; font-size: 0.72rem; }
+  .nav-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 6px; border-bottom: 1px solid var(--border); }
+  .nav-tabs .btn { padding: 5px 2px; font-size: 0.65rem; }
+  .panel-body { padding: 10px; overflow-y: auto; flex: 1; font-size: 0.85rem; }
+  .ficha { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 10px; margin-bottom: 10px; }
+  .foto-slot { width: 100%; height: 150px; object-fit: cover; border: 1px solid var(--ink); margin: 6px 0; display: block; background: #2c3531; }
+  .tag { display: inline-block; background: var(--ink); color: var(--paper); font-family: 'Courier New'; font-size: 0.7rem; padding: 2px 5px; margin: 2px 3px 4px 0; }
+  #welcome { position: fixed; inset: 0; background: rgba(18,22,20,0.9); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 15px; }
+  .ticket { background: var(--paper); border: 3px double var(--ink); max-width: 400px; padding: 20px; text-align: center; box-shadow: 7px 7px 0 var(--accent); }
+  .bus-dot { background: var(--accent); color: #fff; border: 2px solid #f3ebd9; border-radius: 4px; font-family: 'Courier New'; font-weight: bold; font-size: 10px; text-align: center; line-height: 18px; }
+</style>
+<body>
+  <div id="welcome">
+    <div class="ticket">
+      <p style="font-family:'Courier New';font-size:0.75rem;color:var(--accent);">BOLETO HISTÓRICO N° 1978</p>
+      <h2 style="margin:6px 0;">MUSEOBUS ARGENTINA</h2>
+      <p style="font-size:0.85rem;margin-bottom:14px;">Archivo de micros clásicos, terminales antiguas, motores y rutas míticas (1970-1995).</p>
+      <button class="btn active" onclick="cerrarBienvenida()">Cortar Boleto y Entrar</button>
+    </div>
+  </div>
+
+  <aside id="sidebar">
+    <div class="header-ticket">
+      <h1>MUSEOBUS ARGENTINA</h1>
+      <span>ARCHIVO RUTERO Y MECÁNICO • 70s-90s</span>
+    </div>
+    <div class="nav-tabs">
+      <button class="btn active" id="tab-radar" onclick="setTab('radar')">Radar</button>
+      <button class="btn" id="tab-micros" onclick="setTab('micros')">Micros</button>
+      <button class="btn" id="tab-terminales" onclick="setTab('terminales')">Terminales</button>
+      <button class="btn" id="tab-empresas" onclick="setTab('empresas')">Empresas</button>
+      <button class="btn" id="tab-rutas" onclick="setTab('rutas')">Rutas</button>
+    </div>
+    <div style="padding:7px 10px 0;display:flex;gap:6px;">
+      <button class="btn" style="flex:1;" onclick="tocarBocina()">📯 Bocina</button>
+      <button class="btn" style="flex:1;" onclick="cambiarTema()">🌓 Papel/Noche</button>
+    </div>
+    <div class="panel-body" id="panel-content"></div>
+  </aside>
+
+  <input type="file" id="foto-uploader" accept="image/*" style="display:none" onchange="procesarFoto(event)">
+  <div id="map"></div>
+  <script>
+  if (localStorage.getItem('mb_skip') === '1') document.getElementById('welcome').style.display = 'none';
+  function cerrarBienvenida() { localStorage.setItem('mb_skip', '1'); document.getElementById('welcome').style.display = 'none'; }
+
+  const map = L.map('map', { zoomControl: false }).setView([-33.6, -62.2], 6);
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  const darkMap = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Esri' }).addTo(map);
+  const lightMap = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Esri' });
+
+  let oscuro = false;
+  function cambiarTema() {
+    oscuro = !oscuro; document.body.classList.toggle('dark-theme', oscuro);
+    if (oscuro) { map.removeLayer(lightMap); darkMap.addTo(map); } else { map.removeLayer(darkMap); lightMap.addTo(map); }
+  }
+
+  function tocarBocina() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [175, 220].forEach(f => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0.14, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.75);
+      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.75);
+    });
+  }
+
+  let fotoDestinoId = '';
+  function pedirFoto(id) { fotoDestinoId = id; document.getElementById('foto-uploader').click(); }
+  function procesarFoto(e) {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      localStorage.setItem('foto_' + fotoDestinoId, ev.target.result);
+      const img = document.getElementById('img-' + fotoDestinoId);
+      if (img) img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function obtenerFoto(id, def) { return localStorage.getItem('foto_' + id) || def; }
+  const micros = [
+    {
+      id: "dic_pano", empresa: "Nueva Chevallier", modelo: "DIC Panorama (1976)",
+      chasis: "Deutz 200 RS12", caja: "ZF S6-80 (6 marchas manuales)",
+      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Colectivo_Mercedes_Benz_1114_-_Museo_del_Colectivo.jpg?width=600",
+      histEmp: "Fundada en 1935, Chevallier fue sinónimo de viajes de lujo en la Ruta 9 entre Buenos Aires, Rosario y Córdoba.",
+      histMic: "Carrocería rosarina DIC con parabrisas panorámico inclinado y el inolvidable rugido del motor Deutz V8 enfriado por aire.",
+      path: [[-32.938,-60.674], [-32.69,-62.10], [-32.41,-63.24], [-31.421,-64.174]], p: 0.1, s: 0.002
+    },
+    {
+      id: "dic_cam", empresa: "El Cóndor - La Estrella", modelo: "DIC Camello (1982)",
+      chasis: "Mercedes-Benz O170", caja: "MB G3/60 (5 marchas + alta/baja)",
+      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Mercedes-Benz_O_140_-_1973.jpg?width=600",
+      histEmp: "Reina indiscutida de la Ruta 2 hacia Mar del Plata, transportando generaciones de familias veraneantes.",
+      histMic: "Famoso por su techo sobreelevado trasero tipo teatro ('Camello'), que ofrecía vista panorámica en cada viaje a la Costa.",
+      path: [[-34.587,-58.374], [-35.57,-58.01], [-36.31,-57.67], [-37.991,-57.563]], p: 0.35, s: 0.0022
+    },
+    {
+      id: "sa_imp", empresa: "T.A.C. (Transp. Automotores Cuyo)", modelo: "San Antonio Imperial (1985)",
+      chasis: "Deutz Magirus 280", caja: "Fuller Roadranger (10 marchas)",
+      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Mercedes-Benz_O_170_bus_in_Argentina.jpg?width=600",
+      histEmp: "Cooperativa cuyana legendaria que dominó la Ruta 7 cruzando la llanura hacia la cordillera mendocina.",
+      histMic: "Carrocería de lujo con suspensión neumática y caja Fuller de 10 marchas para trepar sin esfuerzo hacia Cuyo.",
+      path: [[-34.587,-58.374], [-34.58,-60.94], [-33.67,-65.46], [-32.894,-68.828]], p: 0.55, s: 0.0018
+    }
+  ];
+
+  const terminales = [
+    {
+      id: "term_ros", nombre: "Terminal Mariano Moreno (Rosario)", anio: "Inaugurada en 1950", coords: [-32.938, -60.674],
+      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Estaci%C3%B3n_Terminal_de_%C3%93mnibus_Mariano_Moreno_-_Rosario.jpg?width=600",
+      desc: "Antigua estación ferroviaria Rosario Oeste reconvertida en terminal. Desde sus viejas plataformas partían los DIC y Cametal hacia Córdoba y Buenos Aires."
+    },
+    {
+      id: "term_ret", nombre: "Terminal de Ómnibus de Retiro", anio: "Inaugurada en 1983", coords: [-34.587, -58.374],
+      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Terminal_de_%C3%93mnibus_de_Retiro_-_Buenos_Aires.jpg?width=600",
+      desc: "Kilómetro 0 de los grandes expresos nocturnos de los años 80 y 90 hacia todo el país."
+    },
+    {
+      id: "term_cba", nombre: "Terminal Vieja de Córdoba", anio: "Inaugurada en 1971", coords: [-31.421, -64.174],
+      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Terminal_de_Omnibus_de_C%C3%B3rdoba.jpg?width=600",
+      desc: "Corazón mediterráneo donde arribaban los servicios de lujo de Chevallier, General Urquiza y ABLO."
+    }
+  ];
+  const busIcon = L.divIcon({ className: 'bus-dot', html: 'BUS', iconSize: [32, 20] });
+  micros.forEach(m => {
+    L.polyline(m.path, { color: '#b83a2d', weight: 2.5, dashArray: '6,6' }).addTo(map);
+    m.marker = L.marker(m.path[0], { icon: busIcon }).addTo(map).on('click', () => { tocarBocina(); verMicro(m); });
+  });
+  terminales.forEach(t => {
+    L.circleMarker(t.coords, { radius: 8, color: '#2c5e43', fillColor: '#f3ebd9', fillOpacity: 1, weight: 3 })
+      .addTo(map).bindTooltip(t.nombre).on('click', () => verTerminal(t));
+  });
+
+  function verMicro(m) {
+    document.getElementById('panel-content').innerHTML = `<div class="ficha">
+      <span class="tag">${m.chasis}</span><span class="tag">${m.caja}</span><h3>${m.modelo}</h3><p><b>${m.empresa}</b></p>
+      <img id="img-${m.id}" class="foto-slot" src="${obtenerFoto(m.id, m.foto)}">
+      <button class="btn" style="width:100%;margin-bottom:8px;" onclick="pedirFoto('${m.id}')">📷 Subir Foto Propia</button>
+      <p style="margin-bottom:6px;"><b>El Micro:</b> ${m.histMic}</p><p><b>La Empresa:</b> ${m.histEmp}</p></div>`;
+  }
+
+  function verTerminal(t) {
+    document.getElementById('panel-content').innerHTML = `<div class="ficha">
+      <span class="tag">${t.anio}</span><h3>${t.nombre}</h3>
+      <img id="img-${t.id}" class="foto-slot" src="${obtenerFoto(t.id, t.foto)}">
+      <button class="btn" style="width:100%;margin-bottom:8px;" onclick="pedirFoto('${t.id}')">📷 Subir Foto Vieja</button>
+      <p>${t.desc}</p></div>`;
+  }
+
+  function setTab(tab) {
+    document.querySelectorAll('.nav-tabs .btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    const p = document.getElementById('panel-content');
+    if (tab === 'radar') {
+      p.innerHTML = `<p style="margin-bottom:8px;">Toca un micro o terminal en el mapa, o elige aquí:</p>` +
+        micros.map((m, i) => `<div class="ficha" style="cursor:pointer" onclick="map.setView(micros[${i}].marker.getLatLng(),8);verMicro(micros[${i}])"><b>🚌 ${m.modelo}</b><br><small>${m.empresa}</small></div>`).join('');
+    } else if (tab === 'micros') {
+      p.innerHTML = micros.map(m => `<div class="ficha"><h3>${m.modelo}</h3><span class="tag">${m.chasis}</span><img id="img-${m.id}" class="foto-slot" src="${obtenerFoto(m.id, m.foto)}"><button class="btn" style="width:100%;margin-bottom:6px;" onclick="pedirFoto('${m.id}')">📷 Cambiar Foto</button><p>${m.histMic}</p></div>`).join('');
+    } else if (tab === 'terminales') {
+      p.innerHTML = terminales.map((t, i) => `<div class="ficha"><h3 style="cursor:pointer" onclick="map.setView([${t.coords}],13)">🏛️ ${t.nombre}</h3><span class="tag">${t.anio}</span><img id="img-${t.id}" class="foto-slot" src="${obtenerFoto(t.id, t.foto)}"><button class="btn" style="width:100%;margin-bottom:6px;" onclick="pedirFoto('${t.id}')">📷 Subir Foto Vieja</button><p>${t.desc}</p></div>`).join('');
+    } else if (tab === 'empresas') {
+      p.innerHTML = micros.map(m => `<div class="ficha"><h3>${m.empresa}</h3><p style="margin-top:4px;">${m.histEmp}</p></div>`).join('');
+    } else if (tab === 'rutas') {
+      p.innerHTML = `<div class="ficha"><h3>Ruta 9 (Rosario – Córdoba)</h3><p>Corredor histórico de las carroceras DIC y Cametal.</p></div><div class="ficha"><h3>Ruta 2 (Mar del Plata)</h3><p>La ruta del verano argentino.</p></div><div class="ficha"><h3>Ruta 7 (Mendoza)</h3><p>Travesía cuyana hacia los Andes.</p></div>`;
+    }
+  }
+  setTab('radar');
+
+  setInterval(() => {
+    micros.forEach(m => {
+      m.p = (m.p + m.s) % 1;
+      const max = m.path.length - 1, i = Math.floor(m.p * max), f = (m.p * max) - i;
+      m.marker.setLatLng([m.path[i][0] + (m.path[i+1][0] - m.path[i][0]) * f, m.path[i][1] + (m.path[i+1][1] - m.path[i][1]) * f]);
+    });
+  }, 150);
+  </script>
+</body>
+</html>
