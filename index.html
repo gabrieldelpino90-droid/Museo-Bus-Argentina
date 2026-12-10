@@ -1,217 +1,557 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MuseoBus Argentina • Archivo Rutero 1970-1995</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
-  :root {
-    --paper: #f3ebd9; --ink: #231f1e; --accent: #b83a2d;
-    --green: #2c5e43; --border: #8c7a5b; --card: #faf5e8;
-  }
-  body.dark-theme {
-    --paper: #1e2220; --ink: #e8dec8; --accent: #d9534f;
-    --green: #4a8f6b; --border: #4d544f; --card: #262b28;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Georgia', serif; }
-  body { background: #1c2421; color: var(--ink); overflow: hidden; }
-  #map { width: 100vw; height: 100vh; }
-  .btn {
-    background: var(--card); color: var(--ink); border: 2px solid var(--ink);
-    padding: 6px 10px; font-family: 'Courier New', monospace; font-weight: bold;
-    font-size: 0.78rem; cursor: pointer; box-shadow: 2px 2px 0 var(--ink);
-  }
-  .btn:hover { background: var(--accent); color: #fff; }
-  .btn.active { background: var(--accent); color: #fff; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MuseoBus Argentina • Archivo Rutero (1970–1995)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" /> <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root {
+      --verde: #1b4332;
+      --crema: #f4efe1;
+      --crema-2: #e6dec8;
+      --tinta: #1e1b18;
+      --rojo: #9e2a2b;
+      --ocre: #d9a05b;
+      --borde: #2b2620;
+    }
+    body.modo-noche {
+      --crema: #1c1b18;
+      --crema-2: #262420;
+      --tinta: #e8e2d2;
+      --borde: #8c8270;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Courier Prime', monospace;
+      background: #141414;
+      color: var(--tinta);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+    }
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, #1b4332 0%, #091711 100%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+    #intro-overlay.oculto {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.04);
+    }
+    .boleto-intro {
+      background: #f4efe1;
+      color: #1e1b18;
+      max-width: 640px;
+      width: 100%;
+      border: 3px solid #1e1b18;
+      box-shadow: 10px 10px 0px rgba(0, 0, 0, 0.75);
+      padding: 24px 28px;
+      position: relative;
+      animation: entradaBoleto 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes entradaBoleto {
+      0% { opacity: 0; transform: translateY(40px) rotate(-1.5deg); }
+      100% { opacity: 1; transform: translateY(0) rotate(0deg); }
+    }
+    .sello-top {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 2px dashed #1e1b18;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+      font-size: 0.78rem;
+      font-weight: bold;
+    }
+    .sello-rojo {
+      color: #9e2a2b;
+      border: 2px solid #9e2a2b;
+      padding: 2px 6px;
+      transform: rotate(-3deg);
+    }
+    .boleto-intro h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      color: #1b4332;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .sub-intro {
+      font-size: 0.85rem;
+      color: #5c5346;
+      margin-bottom: 14px;
+      font-weight: bold;
+    }
+    .dedicatoria {
+      background: #e9e1cc;
+      border-left: 4px solid #1b4332;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      font-style: italic;
+    }
+    .guia-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 18px;
+      font-size: 0.8rem;
+    }
+    .guia-item {
+      background: #faf6eb;
+      border: 1px solid #1e1b18;
+      padding: 7px 9px;
+    }
+    .guia-item strong { color: #9e2a2b; display: block; }
+    .btn-entrar {
+      width: 100%;
+      background: #1b4332;
+      color: #f4efe1;
+      font-family: 'Courier Prime', monospace;
+      font-size: 1rem;
+      font-weight: bold;
+      padding: 12px;
+      border: 2px solid #1e1b18;
+      box-shadow: 4px 4px 0px #1e1b18;
+      cursor: pointer;
+
+      text-transform: uppercase;
+    }
+    .btn-entrar:hover { background: #255943; }
+    #panel-izq {
+      width: 410px;
+      height: 100vh;
+      background: var(--crema);
+      border-right: 3px solid var(--borde);
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+    }
+    .header-museo {
+      background: var(--verde);
+      color: #f4efe1;
+      padding: 12px 14px;
+      border-bottom: 3px solid var(--borde);
+    }
+    .header-marco {
+      border: 1.5px solid rgba(244, 239, 225, 0.5);
+      padding: 6px 10px;
+    }
+    .header-museo h2 { font-family: 'Playfair Display', serif; font-size: 1.3rem; }
+    .header-museo p { font-size: 0.7rem; letter-spacing: 1px; opacity: 0.9; }
+    .barra-viaje {
+      padding: 8px 12px;
+      background: var(--crema-2);
+      border-bottom: 1px dashed var(--borde);
+    }
+    .btn-3d {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      background: var(--verde);
+      color: #f4efe1;
+      padding: 9px;
+      font-weight: bold;
+      font-size: 0.88rem;
+      border: 2px solid var(--borde);
+      box-shadow: 3px 3px 0px var(--borde);
+    }
+    .btn-3d:hover { background: #265c45; }
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      padding: 8px 10px;
+      background: var(--crema-2);
+      border-bottom: 2px solid var(--borde);
+    }
+    .tab-btn {
+      font-family: 'Courier Prime', monospace;
+      font-size: 0.72rem;
+      font-weight: bold;
+      padding: 6px 2px;
+      background: var(--crema);
+      color: var(--tinta);
+      border: 1.5px solid var(--borde);
+      cursor: pointer;
+    }
+    .tab-btn.activa {
+      background: var(--rojo);
+      color: #f4efe1;
+      box-shadow: 2px 2px 0px var(--borde);
+    }
+    .barra-utils {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 8px 10px;
+      border-bottom: 2px dashed var(--borde);
+    }
+    .btn-util {
+      font-family: 'Courier Prime', monospace;
+      font-size: 0.7rem;
+      font-weight: bold;
+      padding: 5px 2px;
+      background: var(--crema-2);
+      color: var(--tinta);
+      border: 1.5px solid var(--borde);
+      cursor: pointer;
+    }
+    .btn-util.activo-motor { background: var(--verde); color: #f4efe1; }
+    #contenido-panel { flex: 1; overflow-y: auto; padding: 12px; }
+    .ficha-retro {
+      background: var(--crema);
+      border: 2px solid var(--borde);
+      box-shadow: 4px 4px 0px var(--borde);
+      padding: 11px;
+      margin-bottom: 12px;
+    }
+    .ficha-header {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1.5px dashed var(--borde);
+      padding-bottom: 5px;
+      margin-bottom: 7px;
+      font-size: 0.72rem;
+    }
+    .etiqueta-negra {
+      background: #1e1b18;
+      color: #f4efe1;
+      padding: 2px 6px;
+      font-size: 0.7rem;
+      font-weight: bold;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+    .ficha-titulo { font-family: 'Playfair Display', serif; font-size: 1.15rem; }
+    .ficha-sub { font-size: 0.8rem; font-weight: bold; color: var(--rojo); margin-bottom: 6px; }
+    .ficha-desc { font-size: 0.8rem; line-height: 1.4; }
+    .tablero-salidas {
+      background: #141414;
+      color: #f5b041;
+      border: 2px solid var(--borde);
+      padding: 9px;
+      margin-bottom: 12px;
+      font-size: 0.74rem;
+    }
+    .tablero-titulo {
+      color: #f4efe1;
+      border-bottom: 1px solid #444;
+      padding-bottom: 4px;
+      margin-bottom: 5px;
+
+      display: flex;
+      justify-content: space-between;
+      font-weight: bold;
+    }
+    .fila-salida { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dotted #333; }
+    .item-bus {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px;
+      border: 1.5px solid var(--borde);
+      background: var(--crema-2);
+      margin-bottom: 7px;
+      cursor: pointer;
+    }
+    .badge-int { background: var(--rojo); color: #fff; padding: 2px 6px; font-weight: bold; font-size: 0.74rem; }
+    .librea-bar { height: 12px; border: 1.5px solid var(--borde); margin: 5px 0 7px; display: flex; }
+    .btn-ficha {
+      margin-top: 7px;
+      width: 100%;
+      padding: 6px;
+      background: var(--crema-2);
+      color: var(--tinta);
+      border: 1.5px solid var(--borde);
+      font-family: 'Courier Prime', monospace;
+      font-weight: bold;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .btn-ficha:hover { background: var(--verde); color: #f4efe1; }
+    #mapa-wrap { flex: 1; height: 100vh; }
+    #map { width: 100%; height: 100%; background: #1b1b1b; }
+    .bus-marker {
+      background: #9e2a2b;
+      color: #f4efe1;
+      border: 2px solid #f4efe1;
+      font-family: 'Courier Prime', monospace;
+      font-weight: bold;
+      font-size: 11px;
+      padding: 1px 5px;
+      box-shadow: 2px 2px 0px #000;
+      white-space: nowrap;
+    }
+    #modal-guia {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 5000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .guia-box {
+      background: var(--crema);
+      color: var(--tinta);
+      max-width: 480px;
+      width: 100%;
+      border: 3px solid var(--borde);
+      box-shadow: 8px 8px 0px #000;
+      padding: 18px;
+    }
+  </style>
 </head>
-<style>
-  #sidebar {
-    position: fixed; top: 12px; left: 12px; width: 345px; max-width: 92vw;
-    max-height: calc(100vh - 24px); background: var(--paper); z-index: 1000;
-    border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(0,0,0,0.45);
-    display: flex; flex-direction: column;
-  }
-  .header-ticket { background: var(--green); color: #f3ebd9; padding: 10px 14px; border-bottom: 2px dashed var(--ink); }
-  .header-ticket h1 { font-size: 1.1rem; }
-  .header-ticket span { font-family: 'Courier New', monospace; font-size: 0.72rem; }
-  .nav-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 6px; border-bottom: 1px solid var(--border); }
-  .nav-tabs .btn { padding: 5px 2px; font-size: 0.65rem; }
-  .panel-body { padding: 10px; overflow-y: auto; flex: 1; font-size: 0.85rem; }
-  .ficha { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 10px; margin-bottom: 10px; }
-  .foto-slot { width: 100%; height: 150px; object-fit: cover; border: 1px solid var(--ink); margin: 6px 0; display: block; background: #2c3531; }
-  .tag { display: inline-block; background: var(--ink); color: var(--paper); font-family: 'Courier New'; font-size: 0.7rem; padding: 2px 5px; margin: 2px 3px 4px 0; }
-  #welcome { position: fixed; inset: 0; background: rgba(18,22,20,0.9); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 15px; }
-  .ticket { background: var(--paper); border: 3px double var(--ink); max-width: 400px; padding: 20px; text-align: center; box-shadow: 7px 7px 0 var(--accent); }
-  .bus-dot { background: var(--accent); color: #fff; border: 2px solid #f3ebd9; border-radius: 4px; font-family: 'Courier New'; font-weight: bold; font-size: 10px; text-align: center; line-height: 18px; }
-</style>
 <body>
-  <div id="welcome">
-    <div class="ticket">
-      <p style="font-family:'Courier New';font-size:0.75rem;color:var(--accent);">BOLETO HISTÓRICO N° 1978</p>
-      <h2 style="margin:6px 0;">MUSEOBUS ARGENTINA</h2>
-      <p style="font-size:0.85rem;margin-bottom:14px;">Archivo de micros clásicos, terminales antiguas, motores y rutas míticas (1970-1995).</p>
-      <button class="btn active" onclick="cerrarBienvenida()">Cortar Boleto y Entrar</button>
+  <div id="intro-overlay">
+    <div class="boleto-intro">
+      <div class="sello-top">
+        <span>BOLETO DE ANDÉN N° 001994</span>
+        <span class="sello-rojo">EDICIÓN HOMENAJE</span>
+      </div>
+      <h1>MuseoBus Argentina</h1>
+      <div class="sub-intro">ARCHIVO HISTÓRICO DEL TRANSPORTE AUTOMOTOR • 1970–1995</div>
+      <div class="dedicatoria">
+        “Dedicado a todos los pioneros de la ruta: a los viejos choferes de volante grande y palanca al piso, a los guardas, mecánicos de taller, carroceros artesanales y familias enteras que hicieron de cada kilómetro una historia inolvidable por los caminos de nuestra Argentina.”
+      </div>
+      <div class="guia-grid">
+        <div class="guia-item"><strong>1. RADAR EN VIVO (1994)</strong>Seguí los micros en ruta, mirá su velocidad y tocá cualquier coche para ver su ficha.</div>
+        <div class="guia-item"><strong>2. VIAJE EN 3D (MEMORIAS)</strong>Entrá a la terminal, comprá tu boleto, despachá la valija y viajá en primera persona.</div>
+        <div class="guia-item"><strong>3. ARCHIVO DE CARROCERÍAS</strong>Fichas técnicas de Cametal, DIC, Marcopolo GV, Busscar y chasis Mercedes/Scania.</div>
+        <div class="guia-item"><strong>4. SONIDOS DE RUTA</strong>Probá la bocina de aire doble, el sello de boleto y el motor diésel regulando.</div>
+      </div>
+      <button class="btn-entrar" onclick="iniciarMuseo()">🎫 Cortar Boleto y Entrar al Museo</button>
     </div>
   </div>
 
-  <aside id="sidebar">
-    <div class="header-ticket">
-      <h1>MUSEOBUS ARGENTINA</h1>
-      <span>ARCHIVO RUTERO Y MECÁNICO • 70s-90s</span>
+  <div id="modal-guia">
+    <div class="guia-box">
+      <div class="ficha-header"><strong>MANUAL DEL PASAJERO</strong><span>GUÍA DE USO</span></div>
+      <p class="ficha-desc" style="margin-bottom:8px;"><strong>• Radar:</strong> Tocá cualquier coche del mapa o la lista para ver su velocidad y subir a bordo.</p>
+      <p class="ficha-desc" style="margin-bottom:8px;"><strong>• Archivo:</strong> Consultá carrocerías (1970–1995), cortes de pintura de empresas, terminales y rutas.</p>
+      <p class="ficha-desc" style="margin-bottom:12px;"><strong>• Viaje 3D:</strong> Entrá a la Terminal Mariano Moreno (Rosario) y viajá rumbo a Mar del Plata.</p>
+      <button class="btn-entrar" style="padding:9px;font-size:0.88rem;" onclick="cerrarGuia()">Entendido, volver al archivo</button>
     </div>
-    <div class="nav-tabs">
-      <button class="btn active" id="tab-radar" onclick="setTab('radar')">Radar</button>
-      <button class="btn" id="tab-micros" onclick="setTab('micros')">Micros</button>
-      <button class="btn" id="tab-terminales" onclick="setTab('terminales')">Terminales</button>
-      <button class="btn" id="tab-empresas" onclick="setTab('empresas')">Empresas</button>
-      <button class="btn" id="tab-rutas" onclick="setTab('rutas')">Rutas</button>
+  </div>
+
+  <aside id="panel-izq">
+    <div class="header-museo">
+      <div class="header-marco">
+        <h2>MUSEOBUS ARGENTINA</h2>
+        <p>ARCHIVO RUTERO • 1970–1995</p>
+      </div>
     </div>
-    <div style="padding:7px 10px 0;display:flex;gap:6px;">
-      <button class="btn" style="flex:1;" onclick="tocarBocina()">📯 Bocina</button>
-      <button class="btn" style="flex:1;" onclick="cambiarTema()">🌓 Papel/Noche</button>
+    <div class="barra-viaje">
+      <a href="memorias.html" class="btn-3d" onclick="sonidoBoleto()">🎞 Memorias de la Ruta (Viaje 3D)</a>
     </div>
-    <div class="panel-body" id="panel-content"></div>
+    <nav class="nav-tabs">
+      <button class="tab-btn activa" onclick="cambiarTab('radar', this)">Radar</button>
+      <button class="tab-btn" onclick="cambiarTab('micros', this)">Micros</button>
+      <button class="tab-btn" onclick="cambiarTab('terminales', this)">Terminales</button>
+      <button class="tab-btn" onclick="cambiarTab('empresas', this)">Empresas</button>
+      <button class="tab-btn" onclick="cambiarTab('rutas', this)">Rutas</button>
+    </nav>
+    <div class="barra-utils">
+      <button class="btn-util" onclick="tocarBocina()">📯 Bocina</button>
+      <button class="btn-util" id="btn-motor" onclick="toggleMotor()">⚙️ Motor</button>
+      <button class="btn-util" onclick="toggleTema()">🌓 Tema</button>
+      <button class="btn-util" onclick="abrirGuia()">📖 Guía</button>
+    </div>
+    <div id="contenido-panel"></div>
   </aside>
 
-  <input type="file" id="foto-uploader" accept="image/*" style="display:none" onchange="procesarFoto(event)">
-  <div id="map"></div>
+  <main id="mapa-wrap"><div id="map"></div></main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-  if (localStorage.getItem('mb_skip') === '1') document.getElementById('welcome').style.display = 'none';
-  function cerrarBienvenida() { localStorage.setItem('mb_skip', '1'); document.getElementById('welcome').style.display = 'none'; }
+    let audioCtx = null, motorActivo = false, motorOsc1 = null, motorOsc2 = null;
 
-  const map = L.map('map', { zoomControl: false }).setView([-33.6, -62.2], 6);
-  L.control.zoom({ position: 'topright' }).addTo(map);
-  const darkMap = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Esri' }).addTo(map);
-  const lightMap = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Esri' });
+    function asegurarAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
 
-  let oscuro = false;
-  function cambiarTema() {
-    oscuro = !oscuro; document.body.classList.toggle('dark-theme', oscuro);
-    if (oscuro) { map.removeLayer(lightMap); darkMap.addTo(map); } else { map.removeLayer(darkMap); lightMap.addTo(map); }
-  }
+    function tocarBocina() {
+      asegurarAudio();
+      const t = audioCtx.currentTime;
+      const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o1.type = 'sawtooth'; o2.type = 'sawtooth';
+      o1.frequency.setValueAtTime(185, t); o2.frequency.setValueAtTime(222, t);
+      g.gain.setValueAtTime(0.01, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.06);
+      g.gain.setValueAtTime(0.18, t + 0.55);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+      o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+      o1.start(t); o2.start(t); o1.stop(t + 0.86); o2.stop(t + 0.86);
+    }
+    function sonidoBoleto() {
+      asegurarAudio();
+      const t = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(820, t);
+      o.frequency.exponentialRampToValueAtTime(180, t + 0.07);
+      g.gain.setValueAtTime(0.15, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.085);
+    }
+    function toggleMotor() {
+      asegurarAudio();
+      const btn = document.getElementById('btn-motor');
+      if (!motorActivo) {
+        motorOsc1 = audioCtx.createOscillator();
+        motorOsc2 = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        const filtro = audioCtx.createBiquadFilter();
+        motorOsc1.type = 'sawtooth'; motorOsc2.type = 'triangle';
+        motorOsc1.frequency.value = 38; motorOsc2.frequency.value = 76;
+        filtro.type = 'lowpass'; filtro.frequency.value = 140;
+        g.gain.value = 0.14;
+        motorOsc1.connect(filtro); motorOsc2.connect(filtro);
+        filtro.connect(g); g.connect(audioCtx.destination);
+        motorOsc1.start(); motorOsc2.start();
+        motorActivo = true;
+        btn.classList.add('activo-motor');
+        btn.innerText = '⚙️ Apagar';
+      } else {
+        if (motorOsc1) motorOsc1.stop();
+        if (motorOsc2) motorOsc2.stop();
+        motorActivo = false;
+        btn.classList.remove('activo-motor');
+        btn.innerText = '⚙️ Motor';
+      }
+    }
 
-  function tocarBocina() {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    [175, 220].forEach(f => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0.14, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.75);
-      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.75);
+    const SERVICIOS_RADAR = [
+      {
+        id: 'tac-343', interno: '343', empresa: 'C.O.O.P. T.A.C.',
+        carroceria: 'Cametal Jumbus II (1991)', chasis: 'Mercedes-Benz O-371 RSD',
+        origen: 'Rosario (Mariano Moreno)', destino: 'Mar del Plata (Vieja Terminal)',
+        ruta: 'RN 9 / RP 2', velocidad: 92, parador: 'Parador Atalaya (Chascomús)',
+        coords: [[-32.9468,-60.6393],[-33.3350,-60.2252],[-34.6037,-58.3816],[-35.5750,-58.0100],[-38.0055,-57.5426]],
+        progreso: 0.35
+      },
+      {
+        id: 'condor-108', interno: '108', empresa: 'El Cóndor - La Estrella',
+        carroceria: 'DIC Camello (1982)', chasis: 'Mercedes-Benz O-170',
+        origen: 'Retiro (Buenos Aires)', destino: 'Bahía Blanca',
+        ruta: 'RN 3', velocidad: 86, parador: 'Parador Azul (Km 299)',
+        coords: [[-34.5880,-58.3740],[-35.4440,-58.8050],[-36.7770,-59.8580],[-38.7183,-62.2663]],
+        progreso: 0.52
+      },      {
+        id: 'chev-512', interno: '512', empresa: 'Nueva Chevallier',
+        carroceria: 'Cametal Nahuel III (1984)', chasis: 'Scania BR 116',
+        origen: 'Retiro (Buenos Aires)', destino: 'Córdoba Capital',
+        ruta: 'RN 9', velocidad: 95, parador: 'Parador San Nicolás',
+        coords: [[-34.5880,-58.3740],[-32.9468,-60.6393],[-32.4103,-63.2436],[-31.4201,-64.1888]],
+        progreso: 0.65
+      }
+    ];
+
+    const CATALOGO_MICROS = [
+      { modelo: 'DIC Camello (1982)', empresa: 'El Cóndor - La Estrella', chasis: 'Mercedes-Benz O-170', caja: 'MB G3/60 (5 marchas + Alta/Baja)', serie: 'N° 004812', desc: 'Famoso por su techo sobreelevado trasero tipo teatro ("Camello") con vista panorámica.' },
+      { modelo: 'Cametal Nahuel III (1981)', empresa: 'Nueva Chevallier', chasis: 'Scania BR 116 • Motor DS11', caja: 'Scania G770 (5 marchas)', serie: 'N° 005104', desc: 'Ícono indiscutido de las rutas argentinas en los 80. Fabricado en Villa Gobernador Gálvez.' },
+      { modelo: 'Cametal Jumbus II (1990)', empresa: 'C.O.O.P. T.A.C.', chasis: 'Mercedes-Benz O-371 RSD', caja: 'ZF S6-90 (6 marchas)', serie: 'N° 006390', desc: 'Aerodinámica avanzada, parabrisas envolvente y suspensión neumática rutera.' },
+      { modelo: 'Marcopolo Paradiso GV 1150 (1993)', empresa: 'Plusmar / Flecha Bus', chasis: 'Scania K113 TL', caja: 'Scania Comfort Shift', serie: 'N° 007421', desc: 'La Generación V marcó el desembarco de las carrocerías brasileñas en los años 90.' }
+    ];
+
+    const EMPRESAS_HISTORICAS = [
+      { nombre: 'C.O.O.P. T.A.C.', fundacion: '1963 • Mendoza / Todo el País', colores: ['#1b4965','#ffffff','#d62828','#1b4965'], corredor: 'Cuyo • Rosario • Mar del Plata', historia: 'Transportes Automotores de Cuyo Ltda. Legendaria cooperativa azul, blanco y rojo.' },
+      { nombre: 'El Cóndor - La Estrella', fundacion: 'Década del 30 • Buenos Aires', colores: ['#003566','#ffc300','#003566'], corredor: 'Ruta 2 (MDQ) • Ruta 3 (Sur)', historia: 'Pionera absoluta en los viajes a la Costa Atlántica y el sur bonaerense.' },
+      { nombre: 'Nueva Chevallier', fundacion: '1935 • Buenos Aires / Córdoba', colores: ['#023e8a','#caf0f8','#0077b6'], corredor: 'Ruta 9 (Rosario / Córdoba)', historia: 'Sinónimo de puntualidad en el corredor norte con unidades Cametal.' }
+    ];
+
+    const TERMINALES_HISTORICAS = [
+      { nombre: 'Terminal Mariano Moreno (Rosario)', inauguracion: '1950 • Santa Fe', detalle: 'Arquitectura monumental y dársenas techadas, corazón neurálgico del país.' },
+      { nombre: 'Vieja Terminal de Mar del Plata', inauguracion: '1958–2009 • Alberti y Sarmiento', detalle: 'Testigo de millones de llegadas de vacaciones y puestos de alfajores.' },
+      { nombre: 'Terminal de Ómnibus de Retiro', inauguracion: '1983 • Ciudad de Buenos Aires', detalle: 'Con 75 plataformas en línea, centralizó todas las salidas de larga distancia.' }
+    ];
+
+    const RUTAS_NACIONALES = [
+      { codigo: 'RP 2', tramo: 'Buenos Aires – Mar del Plata (404 km)', parador: 'Parador Atalaya (Chascomús)', centro: [-36.5,-57.8], zoom: 7, desc: 'La ruta turística por excelencia del verano argentino.' },
+      { codigo: 'RN 9', tramo: 'Buenos Aires – Rosario – Córdoba (700 km)', parador: 'Parador San Nicolás', centro: [-33.1,-61.5], zoom: 7, desc: 'La columna vertebral productiva del país.' },
+      { codigo: 'RN 7', tramo: 'Buenos Aires – Mendoza (1.050 km)', parador: 'Parador Rufino', centro: [-33.8,-64.5], zoom: 6, desc: 'El corredor hacia la cordillera, territorio histórico de T.A.C.' }
+    ];
+  const mapaOscuro = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 16 });
+    const mapaClaro = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 16 });
+    const mapaSatelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri Satélite', maxZoom: 17 });
+    const map = L.map('map', { zoomControl: false, layers: [mapaOscuro] }).setView([-34.5, -63.5], 4);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    L.control.layers({ "Radar Oscuro": mapaOscuro, "Radar Claro": mapaClaro, "Satelital": mapaSatelite }, null, { position: 'bottomright' }).addTo(map);
+    const marcadoresBuses = {};
+    let cocheSeleccionadoId = SERVICIOS_RADAR[0].id;
+
+    function interpolarRuta(coords, t) {
+      const total = coords.length - 1, seg = t * total;
+      const i = Math.min(Math.floor(seg), total - 1), lt = seg - i;
+      return [coords[i][0] + (coords[i+1][0] - coords[i][0]) * lt, coords[i][1] + (coords[i+1][1] - coords[i][1]) * lt];
+    }
+      SERVICIOS_RADAR.forEach(s => {
+      L.polyline(s.coords, { color: '#c13838', weight: 2.5, dashArray: '6, 8', opacity: 0.85 }).addTo(map);
+      L.circleMarker(s.coords[0], { radius: 5, color: '#f4efe1', fillColor: '#52b788', fillOpacity: 1 }).addTo(map);
+      L.circleMarker(s.coords[s.coords.length - 1], { radius: 5, color: '#f4efe1', fillColor: '#e63946', fillOpacity: 1 }).addTo(map);
+      const icon = L.divIcon({ className: '', html: `<div class="bus-marker">BUS ${s.interno}</div>`, iconSize:null, iconAnchor: [32, 11] });
+      const m = L.marker(interpolarRuta(s.coords, s.progreso), { icon }).addTo(map);
+      m.on('click', () => {
+        sonidoBoleto(); cocheSeleccionadoId = s.id;
+        cambiarTab('radar', document.querySelector('.tab-btn')); map.panTo(m.getLatLng());
+      });
+      marcadoresBuses[s.id] = m;
     });
-  }
-
-  let fotoDestinoId = '';
-  function pedirFoto(id) { fotoDestinoId = id; document.getElementById('foto-uploader').click(); }
-  function procesarFoto(e) {
-    const file = e.target.files[0]; if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      localStorage.setItem('foto_' + fotoDestinoId, ev.target.result);
-      const img = document.getElementById('img-' + fotoDestinoId);
-      if (img) img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-  function obtenerFoto(id, def) { return localStorage.getItem('foto_' + id) || def; }
-  const micros = [
-    {
-      id: "dic_pano", empresa: "Nueva Chevallier", modelo: "DIC Panorama (1976)",
-      chasis: "Deutz 200 RS12", caja: "ZF S6-80 (6 marchas manuales)",
-      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Colectivo_Mercedes_Benz_1114_-_Museo_del_Colectivo.jpg?width=600",
-      histEmp: "Fundada en 1935, Chevallier fue sinónimo de viajes de lujo en la Ruta 9 entre Buenos Aires, Rosario y Córdoba.",
-      histMic: "Carrocería rosarina DIC con parabrisas panorámico inclinado y el inolvidable rugido del motor Deutz V8 enfriado por aire.",
-      path: [[-32.938,-60.674], [-32.69,-62.10], [-32.41,-63.24], [-31.421,-64.174]], p: 0.1, s: 0.002
-    },
-    {
-      id: "dic_cam", empresa: "El Cóndor - La Estrella", modelo: "DIC Camello (1982)",
-      chasis: "Mercedes-Benz O170", caja: "MB G3/60 (5 marchas + alta/baja)",
-      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Mercedes-Benz_O_140_-_1973.jpg?width=600",
-      histEmp: "Reina indiscutida de la Ruta 2 hacia Mar del Plata, transportando generaciones de familias veraneantes.",
-      histMic: "Famoso por su techo sobreelevado trasero tipo teatro ('Camello'), que ofrecía vista panorámica en cada viaje a la Costa.",
-      path: [[-34.587,-58.374], [-35.57,-58.01], [-36.31,-57.67], [-37.991,-57.563]], p: 0.35, s: 0.0022
-    },
-    {
-      id: "sa_imp", empresa: "T.A.C. (Transp. Automotores Cuyo)", modelo: "San Antonio Imperial (1985)",
-      chasis: "Deutz Magirus 280", caja: "Fuller Roadranger (10 marchas)",
-      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Mercedes-Benz_O_170_bus_in_Argentina.jpg?width=600",
-      histEmp: "Cooperativa cuyana legendaria que dominó la Ruta 7 cruzando la llanura hacia la cordillera mendocina.",
-      histMic: "Carrocería de lujo con suspensión neumática y caja Fuller de 10 marchas para trepar sin esfuerzo hacia Cuyo.",
-      path: [[-34.587,-58.374], [-34.58,-60.94], [-33.67,-65.46], [-32.894,-68.828]], p: 0.55, s: 0.0018
+    L.tileLayer('https://{s}about:sanitized{z}/{x}/{y}{r}.png', { maxZoom: 18 }).addTo(map);
+    setInterval(() => {
+      SERVICIOS_RADAR.forEach(s => {
+        s.progreso = (s.progreso + 0.0015) % 1;
+        s.velocidad = Math.max(82, Math.min(98, s.velocidad + Math.floor(Math.random() * 3) - 1));
+        marcadoresBuses[s.id].setLatLng(interpolarRuta(s.coords, s.progreso));
+      });
+      const el = document.getElementById('telemetria-vel');
+      const act = SERVICIOS_RADAR.find(s => s.id === cocheSeleccionadoId);
+      if (el && act) el.innerText = `${act.velocidad} km/h`;
+    }, 1000);
+    function cambiarTab(tab, btn) {
+      sonidoBoleto();
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('activa'));
+      if (btn) btn.classList.add('activa');
+      const p = document.getElementById('contenido-panel');
+      if (tab === 'radar') {
+        const c = SERVICIOS_RADAR.find(s => s.id === cocheSeleccionadoId) || SERVICIOS_RADAR[0];
+        p.innerHTML = `<div class="ficha-retro"><div class="ficha-header"><span>TELEMETRÍA EN VIVO</span><span>INTERNO #${c.interno}</span></div><span class="etiqueta-negra">${c.chasis}</span><div class="ficha-titulo">${c.carroceria}</div><div class="ficha-sub">${c.empresa}</div><p class="ficha-desc"><strong>Tramo:</strong> ${c.origen} ➔ ${c.destino}<br><strong>Corredor:</strong> ${c.ruta} • <strong>Vel:</strong> <span id="telemetria-vel">${c.velocidad} km/h</span><br><strong>Parador:</strong> ${c.parador}</p><button class="btn-ficha" onclick="location.href='memorias.html'">🎫 Abordar Coche #${c.interno} (Ir a Viaje 3D)</button></div><div class="tablero-salidas"><div class="tablero-titulo"><span>TABLERO DE PARTIDAS • 1994</span><span>HORA</span></div><div class="fila-salida"><span>C.O.O.P. T.A.C. ➔ MAR DEL PLATA</span><span>21:30</span></div><div class="fila-salida"><span>CÓNDOR ESTRELLA ➔ BAHÍA BLANCA</span><span>22:00</span></div><div class="fila-salida"><span>CHEVALLIER ➔ CÓRDOBA CAP.</span><span>22:45</span></div></div><div class="etiqueta-negra" style="margin-bottom:6px;">COCHES EN RUTA</div>` + SERVICIOS_RADAR.map(s => `<div class="item-bus" onclick="seleccionarCoche('${s.id}')"><div><strong>${s.empresa}</strong><br><small>${s.origen.split(' ')[0]} ➔ ${s.destino.split(' ')[0]} (${s.ruta})</small></div><span class="badge-int">#${s.interno}</span></div>`).join('');
+      } else if (tab === 'micros') {
+        p.innerHTML = CATALOGO_MICROS.map(m => `<div class="ficha-retro"><div class="ficha-header"><span>CARROCERÍA</span><span>${m.serie}</span></div><span class="etiqueta-negra">${m.chasis}</span><div class="ficha-titulo">${m.modelo}</div><div class="ficha-sub">${m.empresa}</div><p class="ficha-desc"><strong>Caja:</strong> ${m.caja}<br>${m.desc}</p></div>`).join('');
+      } else if (tab === 'empresas') {
+        p.innerHTML = EMPRESAS_HISTORICAS.map(e => `<div class="ficha-retro"><div class="ficha-header"><span>EMPRESA</span><span>${e.fundacion}</span></div><div class="ficha-titulo">${e.nombre}</div><div class="librea-bar">${e.colores.map(col => `<div style="flex:1;background:${col};"></div>`).join('')}</div><div class="ficha-sub">${e.corredor}</div><p class="ficha-desc">${e.historia}</p></div>`).join('');
+      } else if (tab === 'terminales') {
+        p.innerHTML = TERMINALES_HISTORICAS.map(t => `<div class="ficha-retro"><div class="ficha-header"><span>TERMINAL</span><span>${t.inauguracion}</span></div><div class="ficha-titulo">${t.nombre}</div><p class="ficha-desc" style="margin-top:5px;">${t.detalle}</p></div>`).join('');
+      } else if (tab === 'rutas') {
+        p.innerHTML = RUTAS_NACIONALES.map((r, i) => `<div class="ficha-retro"><div class="ficha-header"><span>CORREDOR</span><span>${r.codigo}</span></div><div class="ficha-titulo">${r.tramo}</div><div class="ficha-sub">Parador: ${r.parador}</div><p class="ficha-desc">${r.desc}</p><button class="btn-ficha" onclick="centrarRuta(${i})">🗺️ Ver Trazado en Radar</button></div>`).join('');
+      }
     }
-  ];
 
-  const terminales = [
-    {
-      id: "term_ros", nombre: "Terminal Mariano Moreno (Rosario)", anio: "Inaugurada en 1950", coords: [-32.938, -60.674],
-      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Estaci%C3%B3n_Terminal_de_%C3%93mnibus_Mariano_Moreno_-_Rosario.jpg?width=600",
-      desc: "Antigua estación ferroviaria Rosario Oeste reconvertida en terminal. Desde sus viejas plataformas partían los DIC y Cametal hacia Córdoba y Buenos Aires."
-    },
-    {
-      id: "term_ret", nombre: "Terminal de Ómnibus de Retiro", anio: "Inaugurada en 1983", coords: [-34.587, -58.374],
-      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Terminal_de_%C3%93mnibus_de_Retiro_-_Buenos_Aires.jpg?width=600",
-      desc: "Kilómetro 0 de los grandes expresos nocturnos de los años 80 y 90 hacia todo el país."
-    },
-    {
-      id: "term_cba", nombre: "Terminal Vieja de Córdoba", anio: "Inaugurada en 1971", coords: [-31.421, -64.174],
-      foto: "https://commons.wikimedia.org/wiki/Special:FilePath/Terminal_de_Omnibus_de_C%C3%B3rdoba.jpg?width=600",
-      desc: "Corazón mediterráneo donde arribaban los servicios de lujo de Chevallier, General Urquiza y ABLO."
+    function seleccionarCoche(id) {
+      cocheSeleccionadoId = id;
+      if (marcadoresBuses[id]) map.flyTo(marcadoresBuses[id].getLatLng(), 7, { duration: 1.2 });
+      cambiarTab('radar', document.querySelector('.tab-btn'));
     }
-  ];
-  const busIcon = L.divIcon({ className: 'bus-dot', html: 'BUS', iconSize: [32, 20] });
-  micros.forEach(m => {
-    L.polyline(m.path, { color: '#b83a2d', weight: 2.5, dashArray: '6,6' }).addTo(map);
-    m.marker = L.marker(m.path[0], { icon: busIcon }).addTo(map).on('click', () => { tocarBocina(); verMicro(m); });
-  });
-  terminales.forEach(t => {
-    L.circleMarker(t.coords, { radius: 8, color: '#2c5e43', fillColor: '#f3ebd9', fillOpacity: 1, weight: 3 })
-      .addTo(map).bindTooltip(t.nombre).on('click', () => verTerminal(t));
-  });
 
-  function verMicro(m) {
-    document.getElementById('panel-content').innerHTML = `<div class="ficha">
-      <span class="tag">${m.chasis}</span><span class="tag">${m.caja}</span><h3>${m.modelo}</h3><p><b>${m.empresa}</b></p>
-      <img id="img-${m.id}" class="foto-slot" src="${obtenerFoto(m.id, m.foto)}">
-      <button class="btn" style="width:100%;margin-bottom:8px;" onclick="pedirFoto('${m.id}')">📷 Subir Foto Propia</button>
-      <p style="margin-bottom:6px;"><b>El Micro:</b> ${m.histMic}</p><p><b>La Empresa:</b> ${m.histEmp}</p></div>`;
-  }
+    function centrarRuta(i) { sonidoBoleto(); map.flyTo(RUTAS_NACIONALES[i].centro, RUTAS_NACIONALES[i].zoom, { duration: 1.2 }); }
+    function iniciarMuseo() { sonidoBoleto(); setTimeout(tocarBocina, 200); document.getElementById('intro-overlay').classList.add('oculto'); }
+    function toggleTema() { sonidoBoleto(); document.body.classList.toggle('modo-noche'); }
+    function abrirGuia() { sonidoBoleto(); document.getElementById('modal-guia').style.display = 'flex'; }
+    function cerrarGuia() { sonidoBoleto(); document.getElementById('modal-guia').style.display = 'none'; }
 
-  function verTerminal(t) {
-    document.getElementById('panel-content').innerHTML = `<div class="ficha">
-      <span class="tag">${t.anio}</span><h3>${t.nombre}</h3>
-      <img id="img-${t.id}" class="foto-slot" src="${obtenerFoto(t.id, t.foto)}">
-      <button class="btn" style="width:100%;margin-bottom:8px;" onclick="pedirFoto('${t.id}')">📷 Subir Foto Vieja</button>
-      <p>${t.desc}</p></div>`;
-  }
-
-  function setTab(tab) {
-    document.querySelectorAll('.nav-tabs .btn').forEach(b => b.classList.remove('active'));
-    document.getElementById('tab-' + tab).classList.add('active');
-    const p = document.getElementById('panel-content');
-    if (tab === 'radar') {
-      p.innerHTML = `<p style="margin-bottom:8px;">Toca un micro o terminal en el mapa, o elige aquí:</p>` +
-        micros.map((m, i) => `<div class="ficha" style="cursor:pointer" onclick="map.setView(micros[${i}].marker.getLatLng(),8);verMicro(micros[${i}])"><b>🚌 ${m.modelo}</b><br><small>${m.empresa}</small></div>`).join('');
-    } else if (tab === 'micros') {
-      p.innerHTML = micros.map(m => `<div class="ficha"><h3>${m.modelo}</h3><span class="tag">${m.chasis}</span><img id="img-${m.id}" class="foto-slot" src="${obtenerFoto(m.id, m.foto)}"><button class="btn" style="width:100%;margin-bottom:6px;" onclick="pedirFoto('${m.id}')">📷 Cambiar Foto</button><p>${m.histMic}</p></div>`).join('');
-    } else if (tab === 'terminales') {
-      p.innerHTML = terminales.map((t, i) => `<div class="ficha"><h3 style="cursor:pointer" onclick="map.setView([${t.coords}],13)">🏛️ ${t.nombre}</h3><span class="tag">${t.anio}</span><img id="img-${t.id}" class="foto-slot" src="${obtenerFoto(t.id, t.foto)}"><button class="btn" style="width:100%;margin-bottom:6px;" onclick="pedirFoto('${t.id}')">📷 Subir Foto Vieja</button><p>${t.desc}</p></div>`).join('');
-    } else if (tab === 'empresas') {
-      p.innerHTML = micros.map(m => `<div class="ficha"><h3>${m.empresa}</h3><p style="margin-top:4px;">${m.histEmp}</p></div>`).join('');
-    } else if (tab === 'rutas') {
-      p.innerHTML = `<div class="ficha"><h3>Ruta 9 (Rosario – Córdoba)</h3><p>Corredor histórico de las carroceras DIC y Cametal.</p></div><div class="ficha"><h3>Ruta 2 (Mar del Plata)</h3><p>La ruta del verano argentino.</p></div><div class="ficha"><h3>Ruta 7 (Mendoza)</h3><p>Travesía cuyana hacia los Andes.</p></div>`;
-    }
-  }
-  setTab('radar');
-
-  setInterval(() => {
-    micros.forEach(m => {
-      m.p = (m.p + m.s) % 1;
-      const max = m.path.length - 1, i = Math.floor(m.p * max), f = (m.p * max) - i;
-      m.marker.setLatLng([m.path[i][0] + (m.path[i+1][0] - m.path[i][0]) * f, m.path[i][1] + (m.path[i+1][1] - m.path[i][1]) * f]);
-    });
-  }, 150);
+    cambiarTab('radar', document.querySelector('.tab-btn'));
   </script>
 </body>
 </html>

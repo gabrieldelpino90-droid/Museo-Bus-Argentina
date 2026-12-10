@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memorias de la Ruta 3D • MuseoBus Argentina</title>
+<script>
+  document.write('<scr'+'ipt src="'+atob('aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvdGhyZWUuanMvcjEyOC90aHJlZS5taW4uanM=')+'"></scr'+'ipt>');
+</script>
+<style>
+  :root { --paper: #f3ebd9; --ink: #231f1e; --accent: #b83a2d; --green: #2c5e43; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Georgia', serif; }
+  body { background: #110e0c; color: var(--paper); overflow: hidden; user-select: none; }
+  #scene-container { position: fixed; inset: 0; }
+  #crosshair { position: fixed; top: 50%; left: 50%; width: 8px; height: 8px; border: 2px solid #f5d061; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 10; }
+  .hud-top { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20; display: flex; justify-content: space-between; align-items: center; pointer-events: none; gap: 6px; flex-wrap: wrap; }
+  .hud-top > * { pointer-events: auto; }
+  .badge { background: rgba(20, 16, 12, 0.94); border: 2px solid #d4af37; color: var(--paper); padding: 7px 12px; font-family: 'Courier New', monospace; font-size: 0.8rem; box-shadow: 3px 3px 0 #000; }
+  .btn { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); padding: 6px 11px; font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer; box-shadow: 3px 3px 0 #000; text-align: left; font-size: 0.78rem; }
+  .btn:hover { background: var(--accent); color: #fff; }
+  #dialog-bubble { position: fixed; bottom: 23%; left: 50%; transform: translateX(-50%); background: rgba(18, 15, 12, 0.96); color: #f5d061; border: 2px solid #d4af37; padding: 11px 20px; font-family: 'Courier New', monospace; font-size: 0.9rem; font-weight: bold; z-index: 25; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.85); text-align: center; max-width: 90vw; }
+  .modal-box { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); width: 520px; max-width: 96vw; background: var(--paper); color: var(--ink); border: 3px double var(--ink); padding: 14px; z-index: 30; display: none; box-shadow: 0 12px 35px rgba(0,0,0,0.9); }
+  #mini-ticket { position: fixed; bottom: 14px; right: 14px; z-index: 20; display: none; background: var(--paper); color: var(--ink); border: 2px dashed var(--accent); padding: 9px 13px; font-family: 'Courier New', monospace; font-size: 0.76rem; box-shadow: 4px 4px 0 #000; }
+  #vhs-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 15; display: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, transparent 1px, transparent 3px); box-shadow: inset 0 0 85px rgba(0,0,0,0.65); }
+  #vhs-rec { position: fixed; top: 58px; left: 22px; color: #ff3b30; font-family: 'Courier New', monospace; font-weight: bold; font-size: 1.05rem; text-shadow: 2px 2px 0 #000; animation: blink 1.1s infinite; }
+  #vhs-date { position: fixed; bottom: 22px; left: 22px; color: #f8f9fa; font-family: 'Courier New', monospace; font-weight: bold; font-size: 1.05rem; text-shadow: 2px 2px 0 #000; }
+  @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
+  @keyframes popIn { from { opacity: 0; transform: translate(-50%, 18px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+  .modal-box, #dialog-bubble { animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+</style>
+</head>
+<body>
+  <div id="scene-container"></div>
+  <div id="crosshair"></div>
+  <div id="vhs-overlay"><div id="vhs-rec">● REC  PLAY ►</div><div id="vhs-date">14 DIC 1994 • 17:45</div></div>
+
+  <div class="hud-top">
+    <div class="badge" id="step-badge">1. HALL CENTRAL (WASD + Ratón) • Visitá el Kiosco o acercate a una Boletería</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      <select id="sel-terminal" class="btn" onchange="construirTerminalReal(this.value)">
+        <option value="rosario">🏛️ Terminal Mariano Moreno (Rosario)</option>
+        <option value="retiro">🏛️ Terminal de Retiro (Buenos Aires)</option>
+        <option value="cordoba">🏛️ Terminal Vieja de Córdoba</option>
+        <option value="mdq">🏛️ Vieja Terminal Mar del Plata</option>
+        <option value="mendoza">🏛️ Terminal del Sol (Mendoza)</option>
+      </select>
+      <button class="btn" id="btn-vhs" onclick="toggleVHS()">📹 VHS: OFF</button>
+      <button class="btn" id="btn-mochila" onclick="toggleMochila()">🎒 Mochila (0)</button>
+      <button class="btn" onclick="location.href='index.html'">⬅️ Radar</button>
+    </div>
+  </div>
+
+  <div id="dialog-bubble"></div>
+  <div id="mini-ticket"><strong>BOLETO OFICIAL</strong><br><span id="ticket-info"></span></div>
+
+  <div class="modal-box" id="modal-boletero">
+    <h3 id="bol-titulo" style="color:var(--accent);">🎟️ Boletería</h3>
+    <p id="bol-sub" style="margin:5px 0;font-size:0.88rem;"></p>
+    <div id="bol-opciones" style="display:grid;gap:6px;margin-top:8px;"></div>
+    <button class="btn" style="margin-top:8px;width:100%;text-align:center;" onclick="cerrarModales()">Cerrar ventanilla</button>
+  </div>
+
+  <div class="modal-box" id="modal-kiosco">
+    <h3 style="color:var(--green);">☕ Kiosco & Buffet de la Terminal</h3>
+    <p style="margin:5px 0;font-size:0.88rem;">«¡Buenas! ¿Qué llevás en la mochila para el viaje?»</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+      <button class="btn" onclick="agregarMochila('Alfajor Santafesino','🍪','alfajor')">🍪 Alfajor Santafesino</button>
+      <button class="btn" onclick="agregarMochila('Sándwich de Miga','🥪','sandwich')">🥪 Sándwich de Miga</button>
+      <button class="btn" onclick="agregarMochila('Termo y Mate','🧉','mate')">🧉 Termo y Mate</button>
+      <button class="btn" onclick="agregarMochila('Gaseosa Pomelo','🥤','gaseosa')">🥤 Gaseosa Pomelo</button>
+    </div>
+    <button class="btn" style="margin-top:8px;width:100%;text-align:center;" onclick="cerrarModales()">Seguir caminando</button>
+  </div>
+
+  <div class="modal-box" id="modal-mochila">
+    <h3>🎒 Tu Mochila de Viaje</h3>
+    <div id="mochila-lista" style="margin:8px 0;display:grid;gap:6px;font-size:0.88rem;"></div>
+    <button class="btn" style="width:100%;text-align:center;" onclick="cerrarModales()">Cerrar mochila</button>
+  </div>
+
+  <div class="modal-box" id="modal-homenaje" style="text-align:center;">
+    <p style="font-family:'Courier New';color:var(--green);font-weight:bold;">🏁 ARRIBO A DESTINO</p>
+    <h2 id="destino-titulo" style="margin:4px 0;"></h2>
+    <hr style="margin:8px 0;border:1px dashed var(--ink);">
+    <p style="font-size:0.86rem;line-height:1.45;font-style:italic;margin-bottom:10px;">
+      "En homenaje a todos esos gigantes de chapa y acero —DIC Panorama, DIC Camello, San Antonio Imperial, Marcopolo G6, Metalsur Starbus 1, Troyano, Deutz y Mercedes-Benz— y a los choferes, guardas, boleteros, maleteros y familias que unieron cada rincón de nuestra Argentina."
+    </p>
+    <div style="display:flex;gap:8px;justify-content:center;">
+      <button class="btn" onclick="location.reload()">🎟️ Hacer otro viaje</button>
+      <button class="btn" style="background:var(--green);color:#fff;" onclick="location.href='index.html'">🗺️ Volver al Radar</button>
+    </div>
+  </div>
+
+  <script>
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x87ceeb); scene.fog = new THREE.FogExp2(0x87ceeb, 0.0038);
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 340);
+  const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  document.getElementById('scene-container').appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xf0f8ff, 0x5c5346, 0.85));
+  const sun = new THREE.DirectionalLight(0xfff5e0, 0.72); sun.position.set(25, 45, 20); scene.add(sun);
+  const hallLight = new THREE.PointLight(0xfff4d6, 0.75, 120); hallLight.position.set(22, 4.3, -35); scene.add(hallLight);
+  const mat = (col, metal = 0.15, rough = 0.65) => new THREE.MeshStandardMaterial({ color: col, metalness: metal, roughness: rough, side: THREE.DoubleSide });
+  // --- GUÍA DE INICIO Y NOTA DEL AUTOR ---
+  const modalGuia = document.createElement('div');
+  modalGuia.className = 'modal-box';
+  modalGuia.style.display = 'block';
+  modalGuia.style.bottom = 'auto';
+  modalGuia.style.top = '50%';
+  modalGuia.style.transform = 'translate(-50%, -50%)';
+  modalGuia.innerHTML = `
+    <h2 style="color:var(--accent);text-align:center;">🚌 Memorias de la Ruta 3D</h2>
+    <p style="font-size:0.84rem;font-style:italic;text-align:center;margin:6px 0 10px;color:#4a3f35;">
+      "Nota del autor: Todos los colectivos y terminales fueron esculpidos artesanalmente línea por línea en código puro... ¡se hizo lo que se pudo para revivir la mística de nuestras rutas!"
+    </p>
+    <div style="background:rgba(0,0,0,0.06);padding:10px;border-left:3px solid var(--green);font-size:0.83rem;line-height:1.48;margin-bottom:10px;">
+      <strong>📋 Guía rápida del pasajero:</strong><br>
+      1. Movete con <b>W A S D</b> (o flechas) y girá la vista arrastrando el <b>ratón</b>.<br>
+      2. Pasá por el <b>☕ Kiosco & Buffet</b> para guardar un alfajor santafesino o mate en tu <b>🎒 Mochila</b>.<br>
+      3. Acercate a la <b>🎟️ Boletería</b> de la empresa que elijas para sacar tu pasaje.<br>
+      4. Salí al andén, entregale el boleto al guarda, guardá la valija en la bodega y subí a tu asiento.<br>
+      5. Al llegar a destino, bajá del micro, retirás tu valija y entrás al hall para cerrar el viaje.
+    </div>
+    <button class="btn" style="width:100%;text-align:center;background:var(--green);color:#fff;" onclick="this.parentElement.remove()">¡Entendido, a viajar!</button>
+  `;
+  document.body.appendChild(modalGuia);
+
+  let vhsOn = false;
+  function toggleVHS() { vhsOn = !vhsOn; document.getElementById('vhs-overlay').style.display = vhsOn ? 'block' : 'none'; document.getElementById('btn-vhs').innerText = vhsOn ? '📹 VHS: ON' : '📹 VHS: OFF'; }
+
+  const mochila = []; let manoTimer = 0;
+  const handGroup = new THREE.Group();
+  const armMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.35, 10), mat(0xe0ac69));
+  armMesh.rotation.x = Math.PI / 2.3; armMesh.position.set(0.24, -0.24, -0.45); handGroup.add(armMesh);
+  const foodHolder = new THREE.Group(); foodHolder.position.set(0.22, -0.15, -0.58); handGroup.add(foodHolder);
+  handGroup.visible = false; camera.add(handGroup); scene.add(camera);
+
+  function mostrarEnMano(tipo) {
+    while (foodHolder.children.length) foodHolder.remove(foodHolder.children[0]);
+    if (tipo === 'alfajor') {
+      const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.068, 0.042, 16), mat(0xfdfbf7, 0.05, 0.4));
+      const ddl = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.014, 16), mat(0x5c2c16)); foodHolder.add(gl, ddl);
+    } else if (tipo === 'mate') {
+      const cal = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.09, 12), mat(0x5c3317));
+      const bom = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 8), mat(0xd8dde2, 0.9, 0.1));
+      bom.position.set(0.015, 0.06, 0); bom.rotation.z = -0.3; foodHolder.add(cal, bom);
+    } else if (tipo === 'sandwich') {
+      const pan = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.11), mat(0xf5e6c8));
+      const jam = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.008, 0.105), mat(0xe07a7a)); foodHolder.add(pan, jam);
+    } else {
+      foodHolder.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.038, 0.16, 12), mat(0xfacc15, 0.1, 0.2)));
+    }
+    handGroup.visible = true; manoTimer = 170;
+  }
+
+  function cerrarModales() { ['modal-boletero','modal-kiosco','modal-mochila'].forEach(id => document.getElementById(id).style.display = 'none'); }
+  function actualizarMochilaHUD() { document.getElementById('btn-mochila').innerText = `🎒 Mochila (${mochila.length})`; }
+  function mostrarDialogo(txt, ms = 3600) { const b = document.getElementById('dialog-bubble'); b.innerText = txt; b.style.display = 'block'; clearTimeout(b._t); b._t = setTimeout(() => b.style.display = 'none', ms); }
+  function agregarMochila(nombre, icono, tipo) { if (mochila.length >= 6) { mostrarDialogo('🎒 ¡Tu mochila está llena!'); return; } mochila.push({ nombre, icono, tipo }); actualizarMochilaHUD(); mostrarDialogo(`${icono} Guardaste ${nombre} en tu mochila.`, 2200); }
+  function consumirItem(i) { const it = mochila.splice(i, 1)[0]; actualizarMochilaHUD(); toggleMochila(); mostrarEnMano(it.tipo); mostrarDialogo(`${it.icono} Disfrutando tu ${it.nombre} en primera persona...`, 3200); }
+  function toggleMochila() {
+    const m = document.getElementById('modal-mochila'), l = document.getElementById('mochila-lista');
+    if (m.style.display === 'block') { m.style.display = 'none'; return; }
+    cerrarModales(); l.innerHTML = mochila.length ? mochila.map((it, i) => `<button class="btn" onclick="consumirItem(${i})">${it.icono} ${it.nombre} (Comer / Tomar)</button>`).join('') : '<p>Tu mochila está vacía. Pasá por el Kiosco de la terminal.</p>'; m.style.display = 'block';
+  }
+  function texCartel(txt, bg, fg, w = 256, h = 64, fontSize = 24) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+    x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = fg; x.lineWidth = 4; x.strokeRect(4, 4, w - 8, h - 8);
+    x.fillStyle = fg; x.font = `bold ${fontSize}px Courier New`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(txt, w / 2, h / 2); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
+  }
+
+  function texLibrea(tipo) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d');
+    if (tipo === 'panorama') {
+      x.fillStyle = '#c4c9cd'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#8b939b'; for (let y = 10; y < 85; y += 12) x.fillRect(0, y, 1024, 4);
+      x.fillStyle = '#15549a'; x.fillRect(0, 95, 1024, 85); x.fillStyle = '#d4af37'; x.fillRect(0, 88, 1024, 7); x.fillRect(0, 180, 1024, 9);
+      x.fillStyle = '#5c1916'; x.font = 'bold 34px Georgia'; x.fillText('LA INTERNACIONAL', 340, 58); x.fillStyle = '#111'; x.font = 'bold 26px Courier New'; x.fillText('156', 45, 58);
+    } else if (tipo === 'camello') {
+      x.fillStyle = '#e8dec0'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#1b6b72'; x.fillRect(0, 20, 1024, 65);
+      x.fillStyle = '#b5944b'; x.fillRect(0, 115, 1024, 45); x.fillRect(0, 180, 1024, 55);
+      x.fillStyle = '#1b6b72'; x.font = 'bold 30px Arial'; x.fillText('EXPRESO CORDOBA MAR DEL PLATA', 260, 148);
+    } else if (tipo === 'imperial') {
+      x.fillStyle = '#eeeae0'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#a8201a'; x.fillRect(0, 195, 1024, 61);
+      x.fillStyle = '#a8201a'; x.font = 'italic bold 125px Impact'; x.fillText('T.A.C.', 310, 165); x.fillStyle = '#111'; x.font = 'bold 28px Arial'; x.fillText('COOP.', 210, 165); x.fillText('343', 890, 165);
+    } else if (tipo === 'g6') {
+      x.fillStyle = '#f0f2f5'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#1b1d21'; x.beginPath(); x.moveTo(650, 0); x.lineTo(1024, 0); x.lineTo(1024, 256); x.lineTo(780, 256); x.fill();
+      x.fillStyle = '#eab308'; x.fillRect(610, 0, 45, 256); x.fillStyle = '#0056b3'; x.font = 'italic bold 54px Arial'; x.fillText('flecha', 240, 120);
+      x.fillStyle = '#d9381e'; x.fillText('BUS', 415, 120); x.fillStyle = '#111'; x.font = 'bold 28px Courier New'; x.fillText('8902', 60, 225);
+    } else if (tipo === 'starbus') {
+      x.fillStyle = '#13294b'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#d62828'; x.beginPath(); x.moveTo(0, 120); x.lineTo(520, 256); x.lineTo(0, 256); x.fill();
+      x.fillStyle = '#ffffff'; x.font = 'bold 48px Impact'; x.fillText('CONDOR ESTRELLA ★', 260, 105); x.fillStyle = '#f59e0b'; x.font = 'bold 30px Courier New'; x.fillText('216', 80, 220);
+    } else {
+      x.fillStyle = '#f0f2f5'; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#d62828'; x.fillRect(0, 110, 1024, 32); x.fillStyle = '#fcbf49'; x.fillRect(0, 142, 1024, 32); x.fillStyle = '#2b9348'; x.fillRect(0, 174, 1024, 42);
+      x.fillStyle = '#d62828'; x.font = 'bold 58px Impact'; x.fillText('PLUSMAR', 680, 95); x.fillStyle = '#111'; x.font = 'bold 32px Courier New'; x.fillText('1090', 70, 225);
+    }
+    return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), metalness: 0.2, roughness: 0.55 });
+  }
+
+  function texGranito() {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = '#a89f91'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#7a7165'; x.lineWidth = 2; x.strokeRect(0, 0, 64, 64);
+    for (let i = 0; i < 45; i++) { x.fillStyle = i % 2 ? '#82796c' : '#c2b9aa'; x.fillRect((i * 17) % 62, (i * 29) % 62, 2, 2); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 90); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, metalness: 0.05 });
+  }
+  function texAsfalto() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#2d3033'; x.fillRect(0, 0, 128, 256); x.fillStyle = '#dcdcdc'; x.fillRect(6, 0, 4, 256); x.fillRect(118, 0, 4, 256);
+    x.fillStyle = '#eab308'; x.fillRect(61, 20, 6, 110); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 50); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.88 });
+  }
+
+  const playon = new THREE.Mesh(new THREE.PlaneGeometry(140, 260), mat(0x3a3d40, 0.05, 0.9)); playon.rotation.x = -Math.PI / 2; playon.position.set(-20, -0.05, -36); scene.add(playon);
+  const muroFondo = new THREE.Mesh(new THREE.BoxGeometry(1, 10, 260), mat(0x7c7468)); muroFondo.position.set(-44, 5, -36); scene.add(muroFondo);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 500), texAsfalto()); road.rotation.x = -Math.PI / 2; road.position.set(9.4, -0.02, 0); road.visible = false; scene.add(road);
+
+  const terminalGroup = new THREE.Group();
+  const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(12, 98), texGranito()); hallFloor.rotation.x = -Math.PI / 2; hallFloor.position.set(22, 0.08, -36); terminalGroup.add(hallFloor);
+  const andenFloor = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 98), mat(0x5c6066, 0.05, 0.85)); andenFloor.rotation.x = -Math.PI / 2; andenFloor.position.set(13.25, 0.06, -36); terminalGroup.add(andenFloor);
+  const curb = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 98), mat(0xeab308)); curb.position.set(11.15, 0.04, -36); terminalGroup.add(curb);
+
+  const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.2, 98), mat(0xd8d0c5)); wallRight.position.set(28, 2.6, -36); terminalGroup.add(wallRight);
+  const wallSouth = new THREE.Mesh(new THREE.BoxGeometry(18, 5.2, 0.4), mat(0xd8d0c5)); wallSouth.position.set(19, 2.6, 13); terminalGroup.add(wallSouth);
+  const wallNorth = new THREE.Mesh(new THREE.BoxGeometry(18, 5.2, 0.4), mat(0xd8d0c5)); wallNorth.position.set(19, 2.6, -85); terminalGroup.add(wallNorth);
+  const hallRoof = new THREE.Mesh(new THREE.BoxGeometry(18.5, 0.4, 98.5), mat(0xe5e0d8)); hallRoof.position.set(19, 5.2, -36); terminalGroup.add(hallRoof);
+  const alero = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.3, 98.5), mat(0x4a5568)); alero.position.set(12.2, 4.75, -36); terminalGroup.add(alero);
+
+  const bolInteract = [];
+  const bolData = [
+    { idx: 0, emp: 'BOL. 1 • LA INTERNACIONAL', bg: '#15549a', fg: '#f5d061', z: 4, dar: 'Dársena 1 • DIC Panorama' },
+    { idx: 1, emp: 'BOL. 2 • EXP. CORDOBA-MDQ', bg: '#1b6b72', fg: '#ffffff', z: -6, dar: 'Dársena 2 • DIC Camello' },
+    { idx: 2, emp: 'BOL. 3 • COOP. T.A.C.', bg: '#a8201a', fg: '#ffffff', z: -16, dar: 'Dársena 3 • San Antonio Imperial' },
+    { idx: 3, emp: 'BOL. 4 • FLECHA BUS', bg: '#0056b3', fg: '#ffd60a', z: -36, dar: 'Dársena 4 • Marcopolo G6 DD' },
+    { idx: 4, emp: 'BOL. 5 • CONDOR ESTRELLA', bg: '#13294b', fg: '#ffffff', z: -46, dar: 'Dársena 5 • Metalsur Starbus 1' },
+    { idx: 5, emp: 'BOL. 6 • PLUSMAR', bg: '#2b9348', fg: '#fcbf49', z: -56, dar: 'Dársena 6 • MegaDIC / Troyano' }
+  ];
+  bolData.forEach(b => {
+    const low = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.25, 5.2), mat(0x4a3f35)); low.position.set(26.9, 0.62, b.z); terminalGroup.add(low);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 5.2), mat(0x4a3f35)); top.position.set(26.9, 2.85, b.z); terminalGroup.add(top);
+    [-1.9, 1.9].forEach(dz => { const s = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.2, 1.4), mat(0x4a3f35)); s.position.set(26.9, 1.85, b.z + dz); terminalGroup.add(s); });
+    const sgn = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.65, 4.8), texCartel(b.emp, b.bg, b.fg, 320, 64, 21)); sgn.position.set(25.95, 2.9, b.z); sgn.rotation.y = -Math.PI / 2; terminalGroup.add(sgn);
+    const cnt = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 5.0), mat(0x7c5032)); cnt.position.set(25.8, 1.25, b.z); terminalGroup.add(cnt);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.65, 0.55), mat(0xf3ebd9)); torso.position.set(26.6, 1.5, b.z); terminalGroup.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), mat(0xe0ac69)); head.position.set(26.6, 2.02, b.z); terminalGroup.add(head);
+    bolInteract.push(b);
+  });
+
+  const kLow = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.25, 5.4), mat(0x2c5e43)); kLow.position.set(26.8, 0.62, -26); terminalGroup.add(kLow);
+  const kTop = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.85, 5.4), mat(0x2c5e43)); kTop.position.set(26.8, 2.85, -26); terminalGroup.add(kTop);
+  const kioscoSgn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.7, 5.0), texCartel('☕ KIOSCO & BUFFET TERMINAL', '#1a1410', '#4ade80', 320, 64, 22));
+  kioscoSgn.position.set(25.75, 2.95, -26); kioscoSgn.rotation.y = -Math.PI / 2; terminalGroup.add(kioscoSgn);
+  const kioscoCnt = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 5.2), mat(0x8c5a32)); kioscoCnt.position.set(25.6, 1.25, -26); terminalGroup.add(kioscoCnt);
+  const kiosquero = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), mat(0xe0ac69)); kiosquero.position.set(26.6, 2.02, -25.5); terminalGroup.add(kiosquero);
+
+  const glassWallMat = new THREE.MeshBasicMaterial({ color: 0x9ecae1, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
+  for (let z = -80; z <= 8; z += 8) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 5.1, 4.2), glassWallMat); frame.position.set(16.0, 2.55, z); terminalGroup.add(frame);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.1, 0.24), mat(0x2b2d42, 0.7, 0.3)); post.position.set(16.0, 2.55, z - 2.1); terminalGroup.add(post);
+  }
+  const darsenaZ = [2, -14, -30, -46, -62, -78];
+  darsenaZ.forEach((dz, idx) => {
+    const platSign = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 2.4), texCartel(`DÁRSENA ${idx + 1}`, '#003566', '#ffd60a', 256, 64, 28));
+    platSign.position.set(11.6, 4.1, dz); terminalGroup.add(platSign);
+  });
+  scene.add(terminalGroup);
+
+  let ciudadActual = 'rosario';
+  const ciudadesData = {
+    rosario: { origen: 'Rosario', nombre: 'Terminal Mariano Moreno (Rosario)' },
+    retiro: { origen: 'Retiro (Bs. As.)', nombre: 'Terminal de Retiro (Buenos Aires)' },
+    cordoba: { origen: 'Córdoba', nombre: 'Terminal Vieja de Córdoba' },
+    mdq: { origen: 'Mar del Plata', nombre: 'Vieja Terminal Mar del Plata' },
+    mendoza: { origen: 'Mendoza', nombre: 'Terminal del Sol (Mendoza)' }
+  };
+  const termArchGroup = new THREE.Group(); terminalGroup.add(termArchGroup);
+  function construirTerminalReal(tipo) {
+    ciudadActual = tipo; while (termArchGroup.children.length) termArchGroup.remove(termArchGroup.children[0]);
+    hallRoof.visible = true; hallRoof.position.y = tipo === 'retiro' ? 6.2 : 5.4;
+    hallRoof.material = mat(tipo === 'retiro' ? 0x64748b : tipo === 'cordoba' ? 0xb45309 : tipo === 'mdq' ? 0x991b1b : tipo === 'mendoza' ? 0xd97706 : 0xeae6df);
+    const cT = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 8.5), texCartel(ciudadesData[tipo].nombre.toUpperCase(), '#1e3a5f', '#ffffff', 512, 64, 22));
+    cT.position.set(16.1, 4.5, -30); termArchGroup.add(cT);
+  }
+  construirTerminalReal('rosario');
+  const playerBag = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.62), mat(0x6b2d14, 0.2, 0.6)); playerBag.visible = false; scene.add(playerBag);
+
+    const buses = [];
+  const busSpecs = [
+    { name: 'DIC PANORAMA', emp: 'LA INTERNACIONAL', type: 'panorama', z: 2, intColor: 0x7a1c1c, ejes4: false },
+    { name: 'DIC CAMELLO', emp: 'EXP. CORDOBA-MDQ', type: 'camello', z: -14, intColor: 0x1b6b72, ejes4: false },
+    { name: 'SAN ANTONIO IMPERIAL', emp: 'COOP. T.A.C.', type: 'imperial', z: -30, intColor: 0x8e241e, ejes4: false },
+    { name: 'MARCOPOLO G6 DD', emp: 'FLECHA BUS', type: 'g6', z: -46, intColor: 0x2b3a4a, ejes4: false },
+    { name: 'METALSUR STARBUS 1', emp: 'CONDOR ESTRELLA', type: 'starbus', z: -62, intColor: 0x1d2d44, ejes4: false },
+    { name: 'MEGADIC / TROYANO DD', emp: 'PLUSMAR', type: 'troyano', z: -78, intColor: 0x5c1a1b, ejes4: true }
+  ];
+
+  function texFrenteHD(spec) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512; const x = c.getContext('2d');
+    const isDD = spec.type === 'g6' || spec.type === 'starbus' || spec.type === 'troyano';
+    x.fillStyle = spec.type === 'starbus' ? '#13294b' : '#f2efe9'; x.fillRect(0, 0, 512, 512);
+    if (isDD) {
+      x.fillStyle = '#1e293b'; x.beginPath();
+      if (spec.type === 'starbus') { x.moveTo(42, 195); x.bezierCurveTo(42, 25, 470, 25, 470, 195); }
+      else { x.fillRect(42, 42, 428, 155); }
+      x.fill(); x.fillStyle = '#ffffff'; x.font = 'bold 26px Impact'; x.textAlign = 'center'; x.fillText(spec.emp, 256, 224);
+    }
+    x.fillStyle = '#0f172a'; x.beginPath();
+    x.moveTo(36, isDD ? 245 : 70); x.lineTo(476, isDD ? 245 : 70);
+    x.lineTo(465, 395); x.bezierCurveTo(350, 435, 162, 435, 47, 395); x.closePath(); x.fill();
+    x.fillStyle = '#cbd5e1'; x.beginPath(); x.ellipse(256, 442, 42, 12, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#fef08a';
+    for (let i = 0; i < (spec.type === 'starbus' ? 3 : 2); i++) {
+      x.beginPath(); x.arc(65 + i * 24, 425 + i * 10, 10, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.arc(447 - i * 24, 425 + i * 10, 10, 0, Math.PI * 2); x.fill();
+    }
+    return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), metalness: 0.25, roughness: 0.35 });
+  }
+
+  function crearColectivo(spec) {
+    const g = new THREE.Group();
+    const isDD = spec.type === 'g6' || spec.type === 'starbus' || spec.type === 'troyano';
+    const H = isDD ? 4.45 : 3.25;
+    const mLibrea = texLibrea(spec.type), mFrente = texFrenteHD(spec);
+    const mTecho = mat(spec.type === 'starbus' ? 0x13294b : 0xedeae2, 0.2, 0.45);
+    const mCromo = mat(0xd8dde2, 0.9, 0.15), mGoma = mat(0x161616, 0.05, 0.9), mNegro = mat(0x16181c, 0.2, 0.55);
+    const mVidrio = new THREE.MeshBasicMaterial({ color: 0x3b6e82, transparent: true, opacity: 0.36, side: THREE.DoubleSide });
+
+    // Frente, culata y techo nivelados al milímetro (sin cilindros girados ni techos flotando)
+    const frontCap = new THREE.Mesh(new THREE.BoxGeometry(3.2, H - 0.65, 0.3), mFrente);
+    frontCap.position.set(0, (H + 0.65) / 2, -6.45); g.add(frontCap);
+    const backCap = new THREE.Mesh(new THREE.BoxGeometry(3.2, H - 0.65, 0.3), mTecho);
+    backCap.position.set(0, (H + 0.65) / 2, 6.45); g.add(backCap);
+
+    if (spec.type === 'camello') {
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.2, 4.3), mTecho); r1.position.set(0, 3.15, -4.45); g.add(r1);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.32, 4.4), mTecho); r2.position.set(0, 3.32, -0.1); g.add(r2);
+      const r3 = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.44, 4.5), mTecho); r3.position.set(0, 3.48, 4.35); g.add(r3);
+    } else {
+      const roofTop = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.22, 13.2), mTecho);
+      roofTop.position.set(0, H + 0.06, 0); g.add(roofTop);
+    }
+    const acUnit = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.22, 2.5), mTecho); acUnit.position.set(0, H + 0.25, -1.0); g.add(acUnit);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(3.18, 0.22, 13.1), mat(0x22201e)); floor.position.y = 0.65; g.add(floor);
+    if (isDD) { const f2 = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.18, 12.6), mat(0x3a2e25)); f2.position.y = 2.45; g.add(f2); }
+
+    const ejesZ = spec.ejes4 ? [-4.6, -3.3, 3.2, 4.45] : [-4.2, 3.2, 4.45];
+    ejesZ.forEach(wz => { [-1.48, 1.48].forEach(wx => {
+      const wg = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.36, 20), mGoma); tire.rotation.z = Math.PI / 2; wg.add(tire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.38, 16), mCromo); rim.rotation.z = Math.PI / 2; wg.add(rim);
+      wg.position.set(wx, 0.55, wz); g.add(wg);
+    }); });
+
+    // Laterales con cálculo exacto para CERO HUECOS alrededor de la puerta (z = -6.6 a +6.6)
+    const doorZ = isDD ? -0.8 : -5.5;
+    const doorW = 1.24;
+    const leftLow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.25, 13.2), mLibrea); leftLow.position.set(-1.56, 1.28, 0); g.add(leftLow);
+
+    const zStart = -6.6, zEnd = 6.6;
+    const dMin = doorZ - doorW / 2, dMax = doorZ + doorW / 2;
+    if (dMin > zStart) {
+      const lenF = dMin - zStart;
+      const rF = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.25, lenF), mLibrea); rF.position.set(1.56, 1.28, zStart + lenF / 2); g.add(rF);
+    }
+    if (zEnd > dMax) {
+      const lenB = zEnd - dMax;
+      const rB = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.25, lenB), mLibrea); rB.position.set(1.56, 1.28, dMax + lenB / 2); g.add(rB);
+    }
+    // Marco hermético alrededor de la puerta para que no haya ninguna rendija
+    [-doorW / 2, doorW / 2].forEach(oz => {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.08, 0.08), mNegro); jamb.position.set(1.56, 1.68, doorZ + oz); g.add(jamb);
+    });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, doorW + 0.12), mNegro); lintel.position.set(1.56, 2.68, doorZ); g.add(lintel);
+
+    if (isDD) {
+      [-1.56, 1.56].forEach(sx => { const mb = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.55, 13.2), mLibrea); mb.position.set(sx, 2.75, 0); g.add(mb); });
+    }
+    const glassR = new THREE.Mesh(new THREE.PlaneGeometry(12.9, H - 1.9), mVidrio); glassR.position.set(1.57, (H + 1.8) / 2, 0); glassR.rotation.y = Math.PI / 2; g.add(glassR);
+    const glassL = new THREE.Mesh(new THREE.PlaneGeometry(12.9, H - 1.9), mVidrio); glassL.position.set(-1.57, (H + 1.8) / 2, 0); glassL.rotation.y = -Math.PI / 2; g.add(glassL);
+    for (let pz = -5.2; pz <= 5.8; pz += 1.65) {
+      [-1.58, 1.58].forEach(sx => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, H - 1.85, 0.14), mNegro); p.position.set(sx, (H + 1.8) / 2, pz); g.add(p); });
+    }
+
+    // Puerta pantográfica corrediza hermética (calza justo en doorW = 1.24) + bodega + Guarda
+    const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.02, 1.22), mLibrea);
+    doorMesh.position.set(1.57, 1.66, doorZ); g.add(doorMesh);
+
+    const hatchPivot = new THREE.Group();
+    const hatchDoor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 2.1), mLibrea); hatchDoor.position.set(0, -0.36, 0); hatchPivot.add(hatchDoor);
+    hatchPivot.position.set(1.63, 1.35, isDD ? 2.2 : -1.2); g.add(hatchPivot);
+
+    const guarda = new THREE.Group();
+    const gT = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.32), mat(0x1d3557)); gT.position.y = 1.25; guarda.add(gT);
+    const gL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.85, 0.28), mat(0x111827)); gL.position.y = 0.45; guarda.add(gL);
+    const gH = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), mat(0xe0ac69)); gH.position.y = 1.82; guarda.add(gH);
+    guarda.position.set(2.3, 0, doorZ - 0.95); guarda.rotation.y = Math.PI / 2; g.add(guarda);
+
+    // Interior caminable (escalones + escalera DD + asientos)
+    for (let s = 0; s < 3; s++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 1.15), mCromo); st.position.set(1.32 - s * 0.14, 0.22 + s * 0.21, doorZ); g.add(st); }
+    if (isDD) {
+      for (let st = 0; st < 8; st++) { const step = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, 0.32), mat(0x2b2d42)); step.position.set(-0.95, 0.85 + st * 0.22, -0.6 + st * 0.28); g.add(step); }
+    }
+    const mTapiz = mat(spec.intColor, 0.08, 0.78);
+    const niveles = isDD ? [0.65, 2.45] : [0.65];
+    niveles.forEach((baseY, lvl) => {
+      for (let r = 0; r < 5; r++) {
+        const z = -3.8 + r * 2.05;
+        if (isDD && lvl === 0 && Math.abs(z - doorZ) < 1.3) continue;
+        [-0.9, 0.9].forEach(sx => {
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.65), mTapiz); seat.position.set(sx, baseY + 0.3, z); g.add(seat);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.84, 0.18), mTapiz); back.position.set(sx, baseY + 0.78, z + 0.25); g.add(back);
+          const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.2, 0.2), mat(0xf8f8f8)); cloth.position.set(sx, baseY + 1.08, z + 0.25); g.add(cloth);
+        });
+      }
+    });
+    const destMesh = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.3, 0.12), texCartel(spec.emp, '#111111', '#ffae00', 256, 64, 20));
+    destMesh.position.set(0, isDD ? 3.05 : H - 0.12, -6.62); g.add(destMesh);
+
+    g.position.set(9.4, 0, spec.z); scene.add(g);
+    return { group: g, spec, doorMesh, doorZ, hatchPivot, guarda, destMesh, isDD, doorOpen: false };
+  }
+  busSpecs.forEach(s => buses.push(crearColectivo(s)));
+
+  // --- PAISAJE DE RUTA (AVANZANDO SIEMPRE HACIA ADELANTE -Z) ---
+  const props = new THREE.Group(); props.visible = false;
+  for (let i = 0; i < 42; i++) {
+    const z = -190 + i * 9;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 0.14), mat(0x5c3a21)); post.position.set(1.2, 0.65, z); props.add(post);
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.5, 7), mat(0x4a3219)); trunk.position.y = 1.25; tree.add(trunk);
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8, 1), mat(0x2d5a27)); crown.position.y = 3.2; tree.add(crown);
+    tree.position.set(-2 - (i % 3) * 4.5, 0, z); props.add(tree);
+  }
+  scene.add(props);
+  let estado = 'terminal', targetBus = null, destinoNombre = '', destinoTipo = 'cordoba', ultimoModalZ = null;
+  let yaw = 0, pitch = 0, keys = {}, drag = false, lx = 0, ly = 0, viajeP = 0, engineOsc = null;
+  const badge = document.getElementById('step-badge');
+  camera.position.set(22, 1.75, 4);
+
+  window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+  window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+  window.addEventListener('mousedown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
+  window.addEventListener('mouseup', () => drag = false);
+  window.addEventListener('mousemove', e => { if (!drag) return; yaw -= (e.clientX - lx) * 0.004; pitch = Math.max(-0.65, Math.min(0.65, pitch - (e.clientY - ly) * 0.004)); lx = e.clientX; ly = e.clientY; });
+  window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  function iniciarMotor() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
+      osc.type = 'sawtooth'; osc.frequency.value = 44; filter.type = 'lowpass'; filter.frequency.value = 135; g.gain.value = 0.09;
+      osc.connect(filter); filter.connect(g); g.connect(ctx.destination); osc.start(); engineOsc = osc;
+    } catch (e) {}
+  }
+
+  function abrirBoleteriaEmpresa(b) {
+    cerrarModales();
+    const origen = ciudadesData[ciudadActual].origen;
+    const posibles = Object.keys(ciudadesData).filter(k => k !== ciudadActual);
+    const destKey = posibles[b.idx % posibles.length];
+    const destObj = ciudadesData[destKey];
+    document.getElementById('bol-titulo').innerText = `🎟️ ${b.emp}`;
+    document.getElementById('bol-sub').innerText = `«Buenas tardes, servicio desde ${origen} hacia ${destObj.nombre}.»`;
+    document.getElementById('bol-opciones').innerHTML = `<button class="btn" onclick="comprarPasaje(${b.idx},'${origen} → ${destObj.origen}','${destObj.nombre}','${destKey}','${destObj.origen.toUpperCase()}','${b.dar}')">🎟️ Comprar Boleto (${origen} → ${destObj.origen}) • ${b.dar}</button>`;
+    document.getElementById('modal-boletero').style.display = 'block';
+  }
+
+  function comprarPasaje(idx, tramo, dest, destKey, cartelCorto, infoDarsena) {
+    targetBus = buses[idx]; destinoNombre = dest; destinoTipo = destKey;
+    targetBus.destMesh.material = texCartel(cartelCorto, '#111111', '#ffae00', 256, 64, 21);
+    cerrarModales(); document.getElementById('mini-ticket').style.display = 'block';
+    document.getElementById('ticket-info').innerText = tramo + ' • ' + infoDarsena;
+    playerBag.visible = true; estado = 'ir_darsena';
+    badge.innerText = `2. SALÍ AL ANDÉN HASTA ${infoDarsena.toUpperCase()}`;
+    mostrarDialogo('🎟️ Boletero: «Aquí tiene su pasaje. El guarda lo espera en la puerta derecha de su coche.»');
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
+    if (manoTimer > 0) { manoTimer--; handGroup.position.y = Math.sin(Date.now() * 0.012) * 0.025; if (manoTimer === 0) handGroup.visible = false; }
+
+    buses.forEach(b => {
+      const targetZ = b.doorOpen ? b.doorZ + 1.15 : b.doorZ;
+      const targetX = b.doorOpen ? 1.66 : 1.57;
+      b.doorMesh.position.z += (targetZ - b.doorMesh.position.z) * 0.12;
+      b.doorMesh.position.x += (targetX - b.doorMesh.position.x) * 0.12;
+    });
+
+    if (estado !== 'viajando' && estado !== 'fin') {
+      const speed = 0.095;
+      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      if (keys['w'] || keys['arrowup']) camera.position.addScaledVector(forward, speed);
+      if (keys['s'] || keys['arrowdown']) camera.position.addScaledVector(forward, -speed);
+      if (keys['a'] || keys['arrowleft']) camera.position.addScaledVector(right, -speed);
+      if (keys['d'] || keys['arrowright']) camera.position.addScaledVector(right, speed);
+      camera.position.x = Math.max(8.2, Math.min(27.2, camera.position.x));
+      camera.position.z = Math.max(-83, Math.min(11.8, camera.position.z));
+
+      let targetY = 1.75;
+      if (targetBus && camera.position.x < 10.9 && camera.position.x > 8.0 && Math.abs(camera.position.z - targetBus.spec.z) < 6.4) {
+        const dzBus = camera.position.z - targetBus.spec.z;
+        const dxBus = camera.position.x - 9.4;
+        if (Math.abs(dzBus - targetBus.doorZ) < 0.8 && dxBus > 0.6) targetY = 1.75 + Math.min(0.65, Math.max(0, (11.1 - camera.position.x) * 0.65));
+        else {
+          targetY = 2.4;
+          if (targetBus.isDD && dxBus < -0.45 && dzBus > -0.8 && dzBus < 1.8) targetY = 2.4 + Math.min(1.8, Math.max(0, (dzBus + 0.7) * 0.78));
+          else if (targetBus.isDD && camera.position.y > 3.4 && dzBus >= 1.8) targetY = 4.2;
+        }
+      }
+      camera.position.y += (targetY - camera.position.y) * 0.25;
+    }
+
+    if (playerBag.visible) { playerBag.position.set(camera.position.x + Math.cos(yaw) * 0.45, camera.position.y - 1.35, camera.position.z - Math.sin(yaw) * 0.45); playerBag.rotation.y = yaw; }
+
+    let cercaDeAlgo = false;
+    bolInteract.forEach(b => {
+      if (camera.position.distanceTo(new THREE.Vector3(25.0, 1.75, b.z)) < 2.2) { cercaDeAlgo = true; if (ultimoModalZ !== b.z && estado === 'terminal') { ultimoModalZ = b.z; abrirBoleteriaEmpresa(b); } }
+    });
+    if (camera.position.distanceTo(new THREE.Vector3(24.8, 1.75, -26)) < 2.3) { cercaDeAlgo = true; if (ultimoModalZ !== -26) { ultimoModalZ = -26; cerrarModales(); document.getElementById('modal-kiosco').style.display = 'block'; } }
+    if (!cercaDeAlgo) ultimoModalZ = null;
+
+    if (estado === 'ir_darsena' && targetBus) {
+      if (camera.position.distanceTo(new THREE.Vector3(11.6, 1.75, targetBus.spec.z + targetBus.doorZ)) < 2.8) {
+        targetBus.doorOpen = true; targetBus.hatchPivot.rotation.z = -Math.PI / 2.2; estado = 'subir_valija';
+        badge.innerText = '3. ACERCATE A LA BODEGA DERECHA para guardar tu valija';
+        mostrarDialogo('👮 Acompañante: «¿El boleto? Gracias. Pase a subir la valija en la bodega.»', 4500);
+      }
+    } else if (estado === 'subir_valija' && targetBus) {
+      const baulZ = targetBus.spec.z + (targetBus.isDD ? 2.2 : -1.2);
+      if (camera.position.distanceTo(new THREE.Vector3(11.6, 1.75, baulZ)) < 2.4) {
+        playerBag.visible = false; targetBus.hatchPivot.rotation.z = 0; estado = 'subir_micro';
+        badge.innerText = targetBus.isDD ? '4. SUBÍ POR LA PUERTA CENTRAL DERECHA, subí la escalera y buscá la fila 13-14' : '4. SUBÍ POR LA PUERTA DELANTERA DERECHA y caminá hasta la fila 13-14';
+        mostrarDialogo('👮 Acompañante: «¡Valija guardada! Ya puede subir al coche.»', 4000);
+      }
+    } else if (estado === 'subir_micro' && targetBus) {
+      const pisoEsperado = targetBus.isDD ? 4.0 : 2.3, seatZ = targetBus.spec.z + 0.3;
+      if (camera.position.x < 10.5 && camera.position.x > 8.3 && camera.position.y >= pisoEsperado && Math.abs(camera.position.z - seatZ) < 1.5) {
+        targetBus.doorOpen = false;
+        const seatY = targetBus.isDD ? 3.88 : 2.08;
+        camera.position.set(10.2, seatY, seatZ); yaw = -0.35; pitch = 0; estado = 'viajando';
+        playon.visible = false; muroFondo.visible = false; road.visible = true; props.visible = true;
+        badge.innerText = '5. EN RUTA • Abrí tu 🎒 Mochila para comer o activá 📹 VHS';
+        mostrarDialogo('🚌 ¡En marcha! Buen viaje con MuseoBus Argentina.', 3200);
+        iniciarMotor();
+      }
+    } else if (estado === 'desembarcar' && targetBus) {
+      const baulZ = targetBus.spec.z + (targetBus.isDD ? 2.2 : -1.2);
+      if (camera.position.distanceTo(new THREE.Vector3(11.6, 1.75, baulZ)) < 2.4) {
+        playerBag.visible = true; targetBus.hatchPivot.rotation.z = 0; estado = 'entrar_terminal';
+        badge.innerText = '7. ENTRÁ AL HALL DE LA TERMINAL CON TU VALIJA';
+        mostrarDialogo('🧳 Retiraste tu valija de la bodega. Entrá al hall de la terminal.', 4000);
+      }
+    } else if (estado === 'entrar_terminal') {
+      if (camera.position.x > 17.5) {
+        estado = 'fin';
+        document.getElementById('destino-titulo').innerText = destinoNombre;
+        document.getElementById('modal-homenaje').style.display = 'block';
+        badge.innerText = `🏁 ARRIBO A ${destinoNombre.toUpperCase()}`;
+      }
+    }
+
+    if (estado === 'viajando') {
+      viajeP += 0.002; camera.position.y += Math.sin(Date.now() * 0.03) * 0.003;
+      props.position.z += 0.6; if (props.position.z > 45) props.position.z = 0;
+      road.material.map.offset.y += 0.05; terminalGroup.position.z += 0.6;
+      buses.forEach(b => { if (b !== targetBus) b.group.position.z += 0.6; });
+
+      if (viajeP >= 1) {
+        estado = 'desembarcar'; if (engineOsc) engineOsc.stop();
+        playon.visible = true; muroFondo.visible = true; road.visible = false; props.visible = false;
+        construirTerminalReal(destinoTipo); document.getElementById('sel-terminal').value = destinoTipo;
+        terminalGroup.position.z = 0;
+        buses.forEach(b => { if (b !== targetBus) b.group.position.z = b.spec.z; });
+        targetBus.doorOpen = true; targetBus.hatchPivot.rotation.z = -Math.PI / 2.2;
+        badge.innerText = '6. LLEGAMOS • Bajá del coche y retirá tu valija de la bodega';
+        mostrarDialogo(`🏁 Arribamos a ${destinoNombre}. Bajá por la puerta y retirá tu valija.`, 4500);
+      }
+    }
+    renderer.render(scene, camera);
+  }
+  animate();
+  </script>
+</body>
+</html>
